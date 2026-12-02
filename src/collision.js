@@ -17,7 +17,7 @@ export function buildCollisionGrid(meshes, roomBounds, floorY) {
     if (!mesh.visible || mesh.name === 'background' || materials.every((m) => !m || m.name === 'hidden_material')) continue
     box.setFromObject(mesh); box.getSize(size)
     if (box.max.y < yLo || box.min.y > yHi) continue
-    if (Math.max(size.x, size.z) < .6 && size.y < 1.5) { // small prop: block its footprint
+    if ((Math.max(size.x, size.z) < .6 && size.y < 1.5) || mesh.userData.solidFootprint) { // small prop (or a deep cupboard): block its whole footprint
       for (let x = box.min.x; x <= box.max.x + CELL; x += CELL) for (let z = box.min.z; z <= box.max.z + CELL; z += CELL) mark(Math.min(x, box.max.x), Math.min(z, box.max.z))
       continue
     }

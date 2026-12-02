@@ -1385,3 +1385,118 @@ export function createWelcomeMat(text = 'WELCOME') {
   const g = new THREE.Group(); g.name = 'welcome-mat'; g.add(mat)
   return g
 }
+
+// ---- Event ID cards hung on the wall (decoration only) ---------------------------------
+// One card on a wall hook: a small steel hook, the lanyard looped over it and hanging down in a narrow V to a
+// swivel clip, and the card below. Local axes: +z out of the wall, +y up, +x along the wall; the origin is where
+// the hook meets the wall. strap: a straightened lanyard print (strapRatio = its height / width in pixels), or
+// none for a plain lanyard in strapColor. tilt swings everything below the hook a little about it.
+export function createIdBadge({ card, cardAspect = .67, cardH = .14, strap = null, strapRatio = 20, strapColor = '#f4f4f2', tilt = 0, drop = .2, peg = false, maxAniso = 16 }) {
+  const g = new THREE.Group(); g.name = 'id-badge'
+  const loader = new THREE.TextureLoader()
+  const tex = (url, fn) => loader.load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; fn(t) })
+  const steel = new THREE.MeshStandardMaterial({ color: '#c6cace', metalness: .85, roughness: .3 })
+  const shade = (m) => { m.castShadow = true; m.receiveShadow = true; return m }
+  // the hook: a little plate screwed to the wall, an arm sticking out, and an upturned tip so nothing slides off
+  // on a wall: a little plate screwed on; on a pegboard: the wire goes straight into a hole (no plate)
+  if (!peg) { const plate = shade(new THREE.Mesh(new RoundedBoxGeometry(.016, .026, .003, 2, .002), steel)); plate.position.set(0, 0, .0015); g.add(plate) }
+  const arm = shade(new THREE.Mesh(new THREE.CylinderGeometry(.0022, .0022, .032, 12), steel)); arm.rotation.x = Math.PI / 2; arm.position.set(0, -.004, .019); g.add(arm)
+  const tipM = shade(new THREE.Mesh(new THREE.CylinderGeometry(.0022, .0022, .011, 12), steel)); tipM.position.set(0, .0005, .034); g.add(tipM)
+  if (!peg) for (const y of [.008, -.008]) { const screw = new THREE.Mesh(new THREE.CylinderGeometry(.0018, .0018, .001, 10), steel); screw.rotation.x = Math.PI / 2; screw.position.set(0, y, .0032); g.add(screw) }
+  // everything that hangs: pivots on top of the arm, where the lanyard rests
+  const hang = new THREE.Group(); hang.position.set(0, -.0016, .026); hang.rotation.z = tilt; g.add(hang)
+  const strapMat = new THREE.MeshStandardMaterial({ color: strap ? '#ffffff' : strapColor, roughness: .85, side: THREE.DoubleSide })
+  if (strap) tex(strap, (t) => { t.wrapT = THREE.RepeatWrapping; strapMat.map = t; strapMat.needsUpdate = true })
+  const W = .016, cardZ = -.017 // the card rests about 9 mm off the wall
+  // one side of the lanyard: a flat band from the hook down to the clip, its print running along it
+  const band = (top, bottom, v0) => {
+    const d = bottom.clone().sub(top), len = d.length(), side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 0, 1)).normalize().multiplyScalar(W / 2)
+    const p = [top.clone().sub(side), top.clone().add(side), bottom.clone().sub(side), bottom.clone().add(side)]
+    const v1 = v0 + (len / W) / strapRatio
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(p.flatMap((q) => [q.x, q.y, q.z]), 3))
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1 - v0, 1, 1 - v0, 0, 1 - v1, 1, 1 - v1], 2))
+    geo.setIndex([0, 2, 1, 1, 2, 3]); geo.computeVertexNormals()
+    return shade(new THREE.Mesh(geo, strapMat))
+  }
+  const clipY = -drop
+  hang.add(band(new THREE.Vector3(-.0125, 0, .002), new THREE.Vector3(-.0028, clipY, cardZ + .003), 0))
+  hang.add(band(new THREE.Vector3(.0125, 0, -.002), new THREE.Vector3(.0028, clipY, cardZ + .002), .31))
+  // where it folds over the hook arm
+  const fold = shade(new THREE.Mesh(new THREE.BoxGeometry(.03, .0025, .009), strapMat)); fold.position.set(0, .0012, 0); hang.add(fold)
+  // the swivel clip: a ring the lanyard passes through, then a small metal clasp holding the card's slot
+  const ring = shade(new THREE.Mesh(new THREE.TorusGeometry(.0045, .0011, 8, 20), steel)); ring.position.set(0, clipY - .002, cardZ + .002); hang.add(ring)
+  const clasp = shade(new THREE.Mesh(new RoundedBoxGeometry(.008, .02, .0035, 2, .0012), steel)); clasp.position.set(0, clipY - .016, cardZ + .0015); hang.add(clasp)
+  // the card
+  const cardW = cardH * cardAspect
+  const cardMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .42, metalness: 0, transparent: true, alphaTest: .5 })
+  tex(card, (t) => { cardMat.map = t; cardMat.emissiveMap = t; cardMat.emissive.set('#ffffff'); cardMat.emissiveIntensity = .14; cardMat.needsUpdate = true })
+  const face = shade(new THREE.Mesh(new THREE.PlaneGeometry(cardW, cardH), cardMat)); face.name = 'id-card'
+  face.position.set(0, clipY - .024 - cardH / 2, cardZ); hang.add(face)
+  return g
+}
+
+// ---- A small pegboard: the event IDs on wire hooks, plus enamel pins of things I like -----------------------
+// Local axes as for the badges (+z out of the wall, +y up); the origin is the middle of the board's back.
+// The holes are a repeating texture; the pins are little discs with an icon drawn on canvas.
+const PIN_ICONS = {
+  camera: { bg: '#e76f51', paths: ['M4 8h3l1.6-2.2h6.8L17 8h3v11H4z', 'M15.4 13.3a3.4 3.4 0 1 1-6.8 0a3.4 3.4 0 1 1 6.8 0'] },
+  game: { bg: '#6d4bd8', paths: ['M6 12h4M8 10v4', 'M15 13h.01M17.5 10.5h.01', 'M17.3 6H6.7a4 4 0 0 0-4 3.6c-.1.6-.5 3.9-.5 4.3a3 3 0 0 0 5.4 1.8l.9-1.1a2 2 0 0 1 1.6-.8h3.8a2 2 0 0 1 1.6.8l.9 1.1a3 3 0 0 0 5.4-1.8c0-.4-.4-3.7-.5-4.3a4 4 0 0 0-4-3.6z'] },
+  music: { bg: '#2a9d8f', paths: ['M9 18V5l12-2v13', 'M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0', 'M21 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0'] },
+  paw: { bg: '#f4a6b8', paw: true },
+  code: { bg: '#264653', paths: ['m16 18 6-6-6-6', 'M8 6l-6 6 6 6', 'M14 4l-4 16'] },
+  pen: { bg: '#e9c46a', ink: '#3a2e12', paths: ['M12 19l7-7 3 3-7 7z', 'M18 13l-1.5-7.5L2 2l3.5 14.5L13 18z', 'M2 2l7.6 7.6', 'M13 11a2 2 0 1 1-4 0a2 2 0 1 1 4 0'] },
+  plane: { bg: '#4a90d9', paths: ['M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'] },
+  heart: { bg: '#fdf0e6', ink: '#e63946', fill: true, paths: ['M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z'] },
+}
+function pinTexture(kind) {
+  const ic = PIN_ICONS[kind], S = 256, c = document.createElement('canvas'); c.width = c.height = S
+  const x = c.getContext('2d')
+  // enamel face with a gold rim
+  x.fillStyle = '#d9b45a'; x.beginPath(); x.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); x.fill()
+  x.fillStyle = ic.bg; x.beginPath(); x.arc(S / 2, S / 2, S / 2 - 14, 0, Math.PI * 2); x.fill()
+  const ink = ic.ink || '#ffffff', k = 6.4, o = S / 2 - 12 * k
+  x.save(); x.translate(o, o); x.scale(k, k); x.strokeStyle = ink; x.fillStyle = ink; x.lineWidth = 2.1; x.lineCap = 'round'; x.lineJoin = 'round'
+  if (ic.paw) {
+    x.beginPath(); x.ellipse(12, 15.5, 4.4, 3.6, 0, 0, Math.PI * 2); x.fill()
+    for (const [px, py] of [[6, 10.2], [9.6, 6.4], [14.4, 6.4], [18, 10.2]]) { x.beginPath(); x.arc(px, py, 1.9, 0, Math.PI * 2); x.fill() }
+  } else for (const d of ic.paths) { const p = new Path2D(d); if (ic.fill) x.fill(p); else x.stroke(p) }
+  x.restore()
+  // the disc's face maps its picture a quarter-turn round: turn it back upright
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.center.set(.5, .5); t.rotation = -Math.PI / 2; return t
+}
+export function createPinboard({ width = .8, height = .46, badges = [], pins = [], maxAniso = 16 }) {
+  const g = new THREE.Group(); g.name = 'pinboard'
+  const D = .014 // board thickness, standing slightly off the wall on its mounts
+  // the board: a dark panel with a grid of holes (a small tile repeated across the face)
+  const tile = document.createElement('canvas'); tile.width = tile.height = 64
+  const tx = tile.getContext('2d'); tx.fillStyle = '#25272e'; tx.fillRect(0, 0, 64, 64)
+  tx.fillStyle = '#0c0d10'; tx.beginPath(); tx.arc(32, 32, 9, 0, Math.PI * 2); tx.fill()
+  tx.strokeStyle = 'rgba(255,255,255,.07)'; tx.lineWidth = 2; tx.beginPath(); tx.arc(32, 33.5, 10, Math.PI * .15, Math.PI * .85); tx.stroke()
+  const holes = new THREE.CanvasTexture(tile); holes.colorSpace = THREE.SRGBColorSpace; holes.wrapS = holes.wrapT = THREE.RepeatWrapping
+  const pitch = .025; holes.repeat.set(width / pitch, height / pitch); holes.anisotropy = maxAniso
+  const body = new THREE.Mesh(new RoundedBoxGeometry(width, height, D, 3, .006), new THREE.MeshStandardMaterial({ color: '#22242a', roughness: .7 }))
+  body.position.z = .006 + D / 2; body.castShadow = true; body.receiveShadow = true; g.add(body)
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(width - .012, height - .012), new THREE.MeshStandardMaterial({ map: holes, roughness: .75 }))
+  face.position.z = .006 + D + .0004; face.receiveShadow = true; g.add(face)
+  // a soft warm glow from an LED strip behind the board, like a backlit display
+  const gc = document.createElement('canvas'); gc.width = 256; gc.height = 160; const gx = gc.getContext('2d')
+  gx.shadowColor = 'rgba(255,214,170,1)'; gx.shadowBlur = 26; gx.shadowOffsetX = 2000; gx.fillStyle = '#000'
+  gx.fillRect(28 - 2000, 28, 200, 104)
+  const glowTex = new THREE.CanvasTexture(gc)
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(width * 1.28, height * 1.45), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false }))
+  glow.position.z = .002; g.add(glow)
+  const front = .006 + D + .0008
+  // the IDs on wire hooks along the top
+  for (const b of badges) { const badge = createIdBadge({ ...b, peg: true, maxAniso }); badge.position.set(b.x, b.y, front); g.add(badge) }
+  // the pins: small enamel discs with a gold edge
+  const rim = new THREE.MeshStandardMaterial({ color: '#c9a24a', metalness: .8, roughness: .35 })
+  for (const p of pins) {
+    const r = p.r || .027
+    const face2 = new THREE.MeshStandardMaterial({ map: pinTexture(p.kind), roughness: .35, metalness: .05 })
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(r, r, .0035, 40), [rim, face2, rim])
+    pin.rotation.x = Math.PI / 2; pin.rotation.y = p.rot || 0; pin.position.set(p.x, p.y, front + .0018)
+    pin.castShadow = true; g.add(pin)
+  }
+  return g
+}

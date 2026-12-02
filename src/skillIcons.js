@@ -9,3 +9,5 @@ Object.assign(SKILL_ICONS, {"Redis": {"hex": "FF4438", "path": "M22.71 13.145c-1
 export const SKILL_GROUPS = [["Languages", ["Java", "Python", "C++", "C", "JavaScript", "TypeScript", "SQL", "PL/SQL"]], ["Backend Development", ["Spring Boot", "Node.js", "Express.js", "FastAPI"]], ["Frontend Development", ["React.js", "Next.js", "Tailwind CSS"]], ["Databases", ["PostgreSQL", "MySQL", "MongoDB", "Oracle SQL"]], ["AI / Machine Learning", ["PyTorch", "TensorFlow", "OpenCV"]], ["Cloud & DevOps", ["Git", "Docker", "Kubernetes", "Oracle Cloud Infrastructure (OCI)"]], ["Design & Creative Tools", ["Figma", "SketchUp", "DaVinci Resolve", "Canva", "Premiere Pro"]]]
 
 SKILL_ICONS["React.js"] = SKILL_ICONS.React
+// Afterword's deploy target (Simple Icons, CC0)
+Object.assign(SKILL_ICONS, { "Vercel": { "hex": "000000", "path": "m12 1.608 12 20.784H0Z" } })

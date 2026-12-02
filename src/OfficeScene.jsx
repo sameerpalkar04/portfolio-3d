@@ -7,7 +7,7 @@ import { buildCollisionGrid, createWalkTester } from './collision'
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js'
 import { toLocal, isLocked } from './orientation'
 import { ACHIEVEMENTS } from './achievements'
-import { PHONE, BOOK, CAMERA_SCREEN, createOpenBook, createDigitalCamera, createTableLamp, createGlobe, createCertificateWall, createPolaroid, createModelAirplane, createPhone, createFloorPlant, createSpeaker, createPictureLight, createLedStrip, createPlant, createPendant, createBonsai, createShelfContents, createNightLight, createFileFolder, createShihTzu, DOG_COATS, createDogBowl, createPlushDuck, FOLDER, createCubeShelf, createBackpack, createPenStand, createStickyNotes, createWelcomeMat } from './props'
+import { PHONE, BOOK, CAMERA_SCREEN, createOpenBook, createDigitalCamera, createTableLamp, createGlobe, createCertificateWall, createPolaroid, createModelAirplane, createPhone, createFloorPlant, createSpeaker, createPictureLight, createLedStrip, createPlant, createPendant, createBonsai, createShelfContents, createNightLight, createFileFolder, createShihTzu, DOG_COATS, createDogBowl, createPlushDuck, FOLDER, createCubeShelf, createBackpack, createPenStand, createStickyNotes, createWelcomeMat, createPinboard } from './props'
 import { createDesktopTexture, BEACH_PHOTO_URL } from './screens'
 
 const MODEL_URL = '/models/home-office.glb?v=3'
@@ -186,6 +186,34 @@ function createScene(canvas, handlers) {
   let grid = null, computer = null
   // Explorable spots (computer, phone, files, books, speaker) and an optional walk-to tween.
   let hotspots = [], travel = null
+  // The files are in a wall cabinet with the almirah beside it: they only count when you're standing in the
+  // walkway in front of the row of files (not off to one side), facing it, and nothing (like the almirah's side)
+  // is between your eyes and them. The line-of-sight check runs a few times a second, not every frame.
+  const sightRay = new THREE.Raycaster(), sightTmp = new THREE.Vector3(), sightDir = new THREE.Vector3()
+  let sightAt = 0, sightOk = false, sightKey = ''
+  const inFrontOf = (spot, ang) => {
+    const f = spot.front; if (!f) return true
+    const rx = state.x - spot.pos.x, rz = state.z - spot.pos.z
+    const out = rx * f.normal.x + rz * f.normal.z, side = Math.abs(rx * f.along.x + rz * f.along.z)
+    if (out < .25 || side > f.half + .3 || ang > .65) return false
+    const now = performance.now(), key = `${state.x.toFixed(2)},${state.z.toFixed(2)},${state.yaw.toFixed(2)}`
+    if (key !== sightKey && now - sightAt > 150) {
+      sightKey = key; sightAt = now
+      // looked at level, toward the open space just in front of the cabinet: the almirah's side blocks that from
+      // beside it, but the cabinet's own shelf edge (seen from below when you stand close) doesn't count
+      const eye = sightTmp.set(state.x, (roomBounds ? floorY + EYE_HEIGHT : EYE_HEIGHT), state.z)
+      const ahead = Math.min(.35, out - .1); sightDir.set(spot.pos.x + f.normal.x * ahead - eye.x, 0, spot.pos.z + f.normal.z * ahead - eye.z); const d = sightDir.length()
+      if (d < .05) { sightOk = true; return true }
+      sightRay.set(eye, sightDir.normalize()); sightRay.far = d
+      sightOk = !sightRay.intersectObjects(scene.children, true).some((h) => {
+        const o = h.object; if (!o.isMesh || o.name === 'box-file') return false
+        for (let p = o; p; p = p.parent) { if (!p.visible || p.name === 'shelf-books') return false }
+        const m = Array.isArray(o.material) ? o.material[0] : o.material
+        return !(m && m.transparent && m.opacity < .6) // see-through glass doesn't block the view
+      })
+    }
+    return sightOk
+  }
   let smoothTurn = 0, smoothFwd = 0 // eased walking input, so starts and stops glide instead of snapping
   // Rio and Bruno on the window seat: where to stand to pet them, and the hearts they send up
   let petSpot = null, petGroup = null, petT = -1; const hearts = []
@@ -398,7 +426,7 @@ function createScene(canvas, handlers) {
     if (roses && cabinet) {
       const rb = new THREE.Box3().setFromObject(roses), cb = new THREE.Box3().setFromObject(cabinet), speaker = createSpeaker()
       const cabinetMidX = (cb.min.x + cb.max.x) / 2
-      speaker.position.set(cabinetMidX, cb.max.y, rb.min.z - .14); speaker.rotation.y = .4
+      speaker.position.set(cabinetMidX, cb.max.y, rb.min.z - .031); speaker.rotation.y = .4 // midway between the model plane and the plant
       scene.add(speaker)
     }
     // Ceiling lights: the model's two round downlights are swapped for black linear pendants
@@ -626,7 +654,9 @@ function createScene(canvas, handlers) {
       const rb = new THREE.Box3().setFromObject(roses), cb = new THREE.Box3().setFromObject(cabinet)
       roses.visible = false
       const plant = createPlant()
-      plant.position.set((cb.min.x + cb.max.x) / 2, cb.max.y, (rb.min.z + rb.max.z) / 2); plant.rotation.y = .5
+      // a little further toward the cabinet's end by the almirah, out of the way of the speaker
+      const toEnd = Math.sign((rb.min.z + rb.max.z) / 2 - (cb.min.z + cb.max.z) / 2) || 1
+      plant.position.set((cb.min.x + cb.max.x) / 2, cb.max.y, (rb.min.z + rb.max.z) / 2 + toEnd * .25); plant.rotation.y = .5
       scene.add(plant)
     }
 
@@ -640,6 +670,21 @@ function createScene(canvas, handlers) {
     let cameraSpot = null
     {
       const stack = find('Line023'), single = find('Line040.001')
+      // The four things you can open along this cabinet (camera, book, speaker, and the files on the shelf above
+      // the plant) sit about 0.8 m apart so their cues never crowd each other: the files can't move, so the book
+      // stack (with the open book and plane placed from it) and the camera step back toward the window end.
+      const roseAt = find('white rose') ? worldPos(find('white rose')) : null
+      const awayFromFiles = roseAt && stack ? -Math.sign(roseAt.z - worldPos(stack).z) || -1 : -1
+      const nudgeZ = (o, dz) => { if (!o) return; const w = o.getWorldPosition(new THREE.Vector3()); w.z += dz; o.position.copy(o.parent.worldToLocal(w)); o.updateMatrixWorld(true) }
+      // (the books sit left of where the model had them, toward the almirah, keeping the camera end of the cabinet clear)
+      for (const n of ['Line023', 'Line024', 'Line025', 'Line026', 'Line027', 'Object021', 'Object022', 'Object023', 'Object024', 'Object025']) nudgeZ(find(n), -awayFromFiles * .04)
+      // the bottom book of the stack was the same pale tone as the cabinet top: a deep red cover instead
+      const bottomBook = find('Line025')
+      const redCover = (m) => { const c = m.clone(); c.map = null; c.color.set('#a3352b'); c.roughness = .7; c.needsUpdate = true; return c }
+      if (bottomBook?.isMesh) bottomBook.material = Array.isArray(bottomBook.material) ? bottomBook.material.map(redCover) : redCover(bottomBook.material)
+      // the stack's page edges: plain paper white, like the books on the shelves (the model used a streaky texture)
+      const stackPages = new THREE.MeshStandardMaterial({ color: '#f4f2ec', roughness: .92, metalness: 0 })
+      for (const n of ['Object021', 'Object022', 'Object023', 'Object024', 'Object025']) { const o = find(n); if (o?.isMesh) o.material = Array.isArray(o.material) ? o.material.map(() => stackPages) : stackPages }
       if (stack) {
         const sb = new THREE.Box3().setFromObject(stack), cab = find('Cube.008')
         const top = cab ? new THREE.Box3().setFromObject(cab).max.y : sb.min.y // cabinet top (the stack's own base sits higher)
@@ -651,13 +696,13 @@ function createScene(canvas, handlers) {
         book.rotation.y = intoRoom > 0 ? Math.PI / 2 : -Math.PI / 2 // top of the pages toward the wall
         scene.add(book); meshColliders.push(book.children[0])
         const plane = createModelAirplane()
-        plane.position.set(sc.x - intoRoom * .02, top, sb.max.z + .5); plane.rotation.y = intoRoom > 0 ? Math.PI / 2 - .5 : -Math.PI / 2 + .5
+        plane.position.set(sc.x - intoRoom * .02, top, sb.max.z + .55); plane.rotation.y = intoRoom > 0 ? Math.PI / 2 - .5 : -Math.PI / 2 + .5
         scene.add(plane)
       }
       if (single) {
         const gb = new THREE.Box3().setFromObject(single), gc = gb.getCenter(new THREE.Vector3())
         for (const n of ['Line040.001', 'Object038.001']) { const o = find(n); if (o) o.visible = false }
-        cameraSpot = new THREE.Vector3(gc.x, gb.min.y, gc.z)
+        cameraSpot = new THREE.Vector3(gc.x, gb.min.y, gc.z - awayFromFiles * .165) // out of the corner by the globe, ~0.8 m from the book
         // a compact black digital camera, lens pointing straight out at whoever is looking
         const camModel = createDigitalCamera()
         camModel.position.copy(cameraSpot)
@@ -680,6 +725,39 @@ function createScene(canvas, handlers) {
         globe.rotation.y = wallX < (tb.min.x + tb.max.x) / 2 ? Math.PI / 2 : -Math.PI / 2 // axis leans sideways as seen from the room
         const ball = globe.getObjectByName('globe-ball'); if (ball) ball.rotation.y = -Math.PI / 2
         scene.add(globe)
+        // a small backlit pegboard on the wall between the photo frame and the globe: the three event IDs on wire
+        // hooks, plus enamel pins of things I like (decoration only: no cue, nothing to open, not a collider)
+        let photoMesh = null; model.traverse((o) => { if (o.isMesh && o.material?.name === 'photos') photoMesh = o })
+        if (photoMesh) {
+          const pb = new THREE.Box3().setFromObject(photoMesh), gb = new THREE.Box3().setFromObject(globe)
+          const pz = (pb.min.z + pb.max.z) / 2, gz = (gb.min.z + gb.max.z) / 2
+          const lo = gz < pz ? gb.max.z : pb.max.z, hi = gz < pz ? pb.min.z : gb.min.z
+          const roomC = roomBounds.getCenter(new THREE.Vector3()), wallDir = Math.sign(((pb.min.x + pb.max.x) / 2) - roomC.x) || -1
+          const surface = gb.min.y // the cabinet top the globe and photo stand on
+          const W = Math.min(.82, (hi - lo) - .12), H = .5, cy = surface + .13 + H / 2 // board bottom 13 cm above the top
+          // the board turns to face the room, so its +x is always the visitor's right: IDs read black, purple, white
+          const cardH = .2, drop = .1, hookY = H / 2 - .045
+          const X = (v) => v
+          const badges = [
+            { x: X(-.25), y: hookY, card: '/decor/id-riviera26.png?v=2', cardAspect: 1343 / 2048, strap: '/decor/strap-black.jpg', strapRatio: 934 / 64, tilt: .02 },
+            { x: X(-.07), y: hookY, card: '/decor/id-riviera25.jpg?v=2', cardAspect: 1343 / 2048, strap: '/decor/strap-purple.jpg', strapRatio: 1727 / 64, tilt: -.015 },
+            { x: X(.11), y: hookY, card: '/decor/id-organizer.jpg?v=2', cardAspect: 1433 / 2048, strapColor: '#f6f5f1', tilt: .01 },
+          ].map((b) => ({ ...b, cardH, drop }))
+          const pins = [
+            { kind: 'camera', x: X(-.16), y: .17 }, { kind: 'game', x: X(.02), y: .17, rot: .2 },
+            { kind: 'music', x: X(.26), y: .17 }, { kind: 'paw', x: X(.33), y: .07, rot: -.25 },
+            { kind: 'code', x: X(.26), y: -.03 }, { kind: 'pen', x: X(.33), y: -.13, rot: .3 },
+            { kind: 'plane', x: X(.24), y: -.19, rot: -.4 }, { kind: 'heart', x: X(-.345), y: .17, r: .022 },
+          ]
+          const board = createPinboard({ width: W, height: H, badges, pins, maxAniso: renderer.capabilities.getMaxAnisotropy() })
+          const z = (lo + hi) / 2, wallRay = new THREE.Raycaster(new THREE.Vector3(roomC.x, cy, z), new THREE.Vector3(wallDir, 0, 0), 0, 6)
+          const hit = wallRay.intersectObject(model, true).find((h) => h.object.visible)
+          board.position.set((hit ? hit.point.x : (wallDir < 0 ? roomBounds.min.x : roomBounds.max.x)) - wallDir * .001, cy, z)
+          board.rotation.y = wallDir < 0 ? Math.PI / 2 : -Math.PI / 2 // +z (out of the wall) faces the room
+          scene.add(board)
+        }
+        // the standing photo frame moves with the books, so it still stands just behind the open book
+        for (const o of [find('photoframe'), find('Cube002')]) nudgeZ(o, -awayFromFiles * .32)
         // a few instant prints scattered between the camera and the lamp
         if (cameraSpot) {
           const intoRoom = Math.sign(roomBounds.getCenter(new THREE.Vector3()).x - cameraSpot.x) || 1
@@ -775,6 +853,9 @@ function createScene(canvas, handlers) {
         scene.add(bag)
       }
     }
+    // the almirah is a deep box: only its panels would block, leaving a hollow inside you could end up walking
+    // around in, so its whole footprint is solid
+    const almirah = find('cardboard'); if (almirah) almirah.userData.solidFootprint = true
     grid = buildCollisionGrid(meshColliders, roomBounds, floorY)
     const imac = find('Apple iMac 27 - display')
     if (imac) { const p = imac.getWorldPosition(new THREE.Vector3()); computer = { x: p.x, z: p.z } }
@@ -854,14 +935,24 @@ function createScene(canvas, handlers) {
         const score=(p)=>avoid.reduce((sum,a)=>sum+Math.min(1.5,Math.hypot(p.x-a.x,p.z-a.z)),0)-p.y*.4
         const best=files.reduce((a,b)=>score(b)>score(a)?b:a)
         const run=files.filter((p)=>Math.abs(p.y-best.y)<.05&&p.distanceTo(best)<.45)
-        return run.reduce((s,p)=>s.add(p),new THREE.Vector3()).divideScalar(run.length)
+        const c=run.reduce((s,p)=>s.add(p),new THREE.Vector3()).divideScalar(run.length)
+        // which way the shelf faces (out into the room) and how far the row runs along it, so the files only
+        // count when you're standing in front of the cabinet, not beside it (in front of the almirah)
+        let box=null, bd=Infinity; scene.traverse((m)=>{ if(m.name==='box-file'){ const dd=m.getWorldPosition(new THREE.Vector3()).distanceTo(c); if(dd<bd){bd=dd;box=m} } })
+        const ud=box?.userData||{}
+        c.userData={
+          normal:ud.alongZ?new THREE.Vector3(ud.depthSign||1,0,0):new THREE.Vector3(0,0,ud.depthSign||1),
+          along:ud.alongZ?new THREE.Vector3(0,0,1):new THREE.Vector3(1,0,0),
+          half:run.reduce((m,p)=>Math.max(m,Math.abs(ud.alongZ?p.z-c.z:p.x-c.x)),0)+.05,
+        }
+        return c
       }
       const spots=[
         // obj / reach: what a tap has to land on (the object itself, or within reach of the spot)
         { id:'projects', app:'projects', label:'Computer', pos:at(imac), vertical:true, obj:imac, reach:.42 },
         { id:'achievements', app:'achievements', label:'Achievements', pos:achievementsWall?achievementsWall.position.clone():null, vertical:true, viewFrom:imac?at(imac):null, obj:achievementsWall, reach:.75 },
         { id:'contact', app:'contact', label:'Phone', pos:at(scene.getObjectByName('desk-phone')), obj:scene.getObjectByName('desk-phone'), reach:.14 },
-        { id:'resume', app:'resume', label:'Files', pos:filesSpot(), reach:.5 },
+        (()=>{ const pos=filesSpot(); return { id:'resume', app:'resume', label:'Files', pos, reach:.5, front:pos?.userData } })(),
         { id:'photos', app:'photos', label:'Camera', pos:cameraSpot ? cameraSpot.clone().add(new THREE.Vector3(0,.04,0)) : null, obj:scene.getObjectByName('desk-camera'), reach:.14 },
         { id:'about', app:'about', label:'Books', pos:at(scene.getObjectByName('open-book')) || at(find('Line023')), obj:scene.getObjectByName('open-book'), reach:.2 },
         { id:'music', app:'music', label:'Speaker', pos:at(scene.getObjectByName('cabinet-speaker')), obj:scene.getObjectByName('cabinet-speaker'), reach:.14 },
@@ -1264,9 +1355,17 @@ function createScene(canvas, handlers) {
       h.material.opacity=f<.15?f/.15:1-Math.max(0,(f-.55)/.45)
     }
   }
+  // the files: opened from anywhere but the spot in front of the cabinet (e.g. at an angle, beside the almirah),
+  // the camera first glides to that spot, then the file comes off the shelf, so it never opens into furniture
+  let openAfter=null, arrived=false
   const enterSystem=()=>{
     if(state.hotspot?.id==='pets'&&!state.system){petDogs();return}
     if(!state.hotspot||state.system)return
+    if(state.hotspot.id==='resume'&&state.hotspot.view){
+      const sp=state.hotspot, v=sp.view, yaw=Math.atan2(-(sp.pos.x-v.x),-(sp.pos.z-v.z))
+      const off=Math.hypot(v.x-state.x,v.z-state.z), turn=Math.abs(Math.atan2(Math.sin(yaw-state.yaw),Math.cos(yaw-state.yaw)))
+      if(off>.18||turn>.18){ openAfter='resume'; goTo('resume',true); return }
+    }
     state.system=true; keys.clear(); stick.x=stick.y=0; smoothTurn=smoothFwd=0; travel=null
     if(state.hotspot.id==='photos'){
       const obj=scene.getObjectByName('desk-camera')
@@ -1459,13 +1558,15 @@ function createScene(canvas, handlers) {
     if(Math.abs(smoothTurn)<.004&&!wantTurn)smoothTurn=0; if(Math.abs(smoothFwd)<.004&&!wantFwd)smoothFwd=0
     const turn=smoothTurn, forward=smoothFwd
     if(turn&&!state.system)state.yaw-=turn*(SNAPPY?2.7:1.6)*dt // laptop: ~155° a second
+    // Never inside furniture: if a glide to a place was cut short partway (the straight path can pass through the
+    // almirah or a cabinet), step out to the nearest open floor at once, rather than letting you walk around inside
+    if(!travel&&!state.system&&walkBounds&&!isFree(state.x,state.z)){const f=nearestFree(state.x,state.z);state.x=f.x;state.z=f.z}
     if(forward&&!state.system&&walkBounds){
       // forward = +1 walks ahead, -1 walks backwards.
       const step=WALK_SPEED*(SNAPPY?1.25:1)*dt // laptop walks a little faster
       walkDirection.set(-Math.sin(state.yaw)*forward,0,-Math.cos(state.yaw)*forward)
       const nextX=state.x+walkDirection.x*step, nextZ=state.z+walkDirection.z*step
-      const stuck=!isFree(state.x,state.z) // never trap someone who starts inside a collider
-      if(stuck||isFree(nextX,nextZ)){state.x=nextX;state.z=nextZ}
+      if(isFree(nextX,nextZ)){state.x=nextX;state.z=nextZ}
       else if(isFree(nextX,state.z))state.x=nextX   // slide along the obstacle
       else if(isFree(state.x,nextZ))state.z=nextZ
       if(walkBounds){state.x=THREE.MathUtils.clamp(state.x,walkBounds.min.x,walkBounds.max.x);state.z=THREE.MathUtils.clamp(state.z,walkBounds.min.z,walkBounds.max.z)}
@@ -1475,10 +1576,10 @@ function createScene(canvas, handlers) {
       travel.t=Math.min(1,travel.t+dt/travel.duration); const e=travel.t<.5?4*travel.t**3:1-Math.pow(-2*travel.t+2,3)/2
       state.x=THREE.MathUtils.lerp(travel.from.x,travel.to.x,e); state.z=THREE.MathUtils.lerp(travel.from.z,travel.to.z,e)
       state.yaw=travel.from.yaw+travel.dYaw*e; state.pitch=THREE.MathUtils.lerp(travel.from.pitch,travel.to.pitch,e)
-      if(travel.t>=1)travel=null
+      if(travel.t>=1){travel=null;arrived=true}
     }
     // Which spot is the visitor at? The one in front of them and close enough (or right beside them).
-    let active=null, best=Infinity
+    let active=null, best=Infinity, cands=[]
     // the computer and the certificates above it share a spot: whichever is nearer the line of sight wins
     // (split halfway between their elevations, nudged up so a level gaze favours the computer)
     const eyeY=floorY+EYE_HEIGHT, elevOf=(p)=>Math.atan2(p.y-eyeY,Math.max(.3,Math.hypot(p.x-state.x,p.z-state.z)))
@@ -1487,10 +1588,24 @@ function createScene(canvas, handlers) {
     for(const spot of hotspots){
       const dx=spot.pos.x-state.x, dz=spot.pos.z-state.z, dist=Math.hypot(dx,dz)
       const ang=Math.abs(Math.atan2(Math.sin(Math.atan2(-dx,-dz)-state.yaw),Math.cos(Math.atan2(-dx,-dz)-state.yaw)))
+      if(spot.front&&!inFrontOf(spot,ang))continue
       let score=dist+ang*1.2
       if(spot.vertical&&vComp&&vAch&&(spot.id==='achievements')!==lookingUp)continue
-      if(((dist<1.6&&ang<.55)||(dist<1.05&&ang<1))&&score<best){best=score;active=spot}
+      const tight=spot.id==='music' // the speaker is small: you have to be facing it, close by
+      if(tight?(dist<1.3&&ang<.45)||(dist<.9&&ang<.8):(dist<1.6&&ang<.55)||(dist<1.05&&ang<1))cands.push({spot,score,ang})
     }
+    // the files (high on the shelf) and the speaker (on the cabinet top below them): where both would count, it's
+    // where you look that decides, like the computer and the certificates (look up at the shelf: the files)
+    const cFiles=cands.find((c)=>c.spot.id==='resume'), cSpeaker=cands.find((c)=>c.spot.id==='music')
+    if(cFiles&&cSpeaker){
+      // files straight ahead with the speaker well off to one side (standing right under the shelf): the files
+      const up=cSpeaker.ang>cFiles.ang+.12||state.pitch>(elevOf(cFiles.spot.pos)+elevOf(cSpeaker.spot.pos))/2+.05 // the files win unless you're facing the speaker; look up for the files
+      cands=cands.filter((c)=>c!==(up?cSpeaker:cFiles))
+    }
+    for(const c of cands)if(c.score<best){best=c.score;active=c.spot}
+    // no flicker at the edge between two neighbours: the cue you have stays until another is clearly better
+    const keep=state.hotspot&&cands.find((c)=>c.spot===state.hotspot)
+    if(keep&&active!==state.hotspot&&keep.score<best+.15&&!(cFiles&&cSpeaker)){active=state.hotspot}
     // approaching the desk corner (computer + certificates above it): tell the UI so it can explain the look up / down choice
     if(computer){
       const dx=computer.x-state.x, dz=computer.z-state.z, d=Math.hypot(dx,dz)
@@ -1501,6 +1616,12 @@ function createScene(canvas, handlers) {
     // while the camera glides to a place picked from the bar (or the walkthrough demo), nothing it passes on the
     // way counts: no cue flashes up mid-pan; the destination's cue shows the moment it arrives
     if(travel)active=null
+    // arrived in front of the cabinet after asking to open the files: open them now (a walk or drag on the way cancels it)
+    if(openAfter&&!travel){
+      const sp=arrived?hotspots.find((h)=>h.id===openAfter):null; openAfter=null
+      if(sp){ active=sp; state.hotspot=sp; state.nearby=true; handlers.onHotspot?.(sp.id); handlers.onNearby?.(true); enterSystem() }
+    }
+    arrived=false
     if(active!==state.hotspot){state.hotspot=active;state.nearby=!!active;handlers.onHotspot?.(active?active.id:null);handlers.onNearby?.(!!active)}
     camera.position.set(state.x,roomBounds?floorY+EYE_HEIGHT:EYE_HEIGHT,state.z);camera.rotation.set(state.pitch,state.yaw,0)
     if(focus){
