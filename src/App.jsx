@@ -105,6 +105,12 @@ const systemHour = () => { const d = new Date(); return d.getHours() + d.getMinu
 const isDark = (h) => h < 6.3 || h >= 18.6
 const clock = (h) => { const hh = Math.floor(((h % 24) + 24) % 24), mm = Math.round((h % 1) * 60 / 15) * 15; const d = new Date(); d.setHours(hh, mm % 60); return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }
 
+// Cues pop in on a spring: they rise, overshoot a little and settle.
+const pop = (delay = 0) => ({
+  initial: { opacity: 0, y: 26, scale: .8 },
+  animate: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 520, damping: 16, mass: .9, delay, opacity: { duration: .16, delay } } },
+  exit: { opacity: 0, y: 8, scale: .94, transition: { duration: .16 } },
+})
 // Arrows drawn as SVG so phones never swap them for emoji.
 const Arrow = ({ dir = 'right', size = 14 }) => <svg className="arrow-icon" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ transform: `rotate(${{ right: 0, down: 90, left: 180, up: 270 }[dir]}deg)` }} aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
 const SunIcon = () => <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
@@ -112,14 +118,14 @@ const MoonIcon = () => <svg viewBox="0 0 24 24" width="18" height="18" fill="non
 
 // Explorable spots in the room and what each one opens.
 export const SPOTS = [
-  { id: 'about', object: 'Books', opens: 'About me' },
-  { id: 'projects', object: 'Computer', opens: 'Projects & Certifications' },
-  { id: 'achievements', object: 'Achievements', opens: 'Awards & hackathons' },
-  { id: 'resume', object: 'Files', opens: 'Résumé' },
-  { id: 'contact', object: 'Phone', opens: 'Contact' },
+  { id: 'projects', label: 'Projects', object: 'Computer', opens: 'Projects & Certifications' },
+  { id: 'about', label: 'About me', bar: 'About', object: 'Books', opens: 'About me' },
+  { id: 'achievements', label: 'Achievements', object: 'Certificates', opens: 'Awards & hackathons' },
+  { id: 'resume', label: 'Resume', object: 'Files', opens: 'Résumé' },
+  { id: 'contact', label: 'Contact me', bar: 'Contact', object: 'Phone', opens: 'Contact' },
 ]
 // Explorable but without a shortcut in the bar (the bar keeps to the professional things).
-const ALL_SPOTS = [...SPOTS, { id: 'music', object: 'Speaker', opens: 'Song picks' }, { id: 'photos', object: 'Camera', opens: 'Through my lens' }, { id: 'pets', object: 'Rio & Bruno', opens: 'Pet them' }]
+const ALL_SPOTS = [...SPOTS, { id: 'music', label: 'Song picks', object: 'Speaker', opens: 'Song picks' }, { id: 'photos', label: 'Photos', object: 'Camera', opens: 'Through my lens' }, { id: 'pets', label: 'Rio & Bruno', object: 'Dogs', opens: 'Pet them' }]
 
 // A slider built from plain elements so dragging works the same with a mouse, a finger or a pen
 // (the native range input fights with touch scrolling on phones). Arrow keys also work.
@@ -205,7 +211,7 @@ function HelpPanel({ moveMode }) {
         : <ul><li><span className="keys">joystick</span>push up / down to walk</li><li><span className="keys">joystick</span>push left / right to turn</li><li><span className="keys">drag</span>look around</li><li><span className="keys">pinch</span>zoom</li></ul>
       : <ul><li><span className="keys"><kbd><Arrow dir="up" size={12}/></kbd><kbd><Arrow dir="down" size={12}/></kbd><em>or</em><kbd>W</kbd><kbd>S</kbd></span>walk forward / back</li><li><span className="keys"><kbd><Arrow dir="left" size={12}/></kbd><kbd><Arrow dir="right" size={12}/></kbd><em>or</em><kbd>A</kbd><kbd>D</kbd></span>turn left / right</li><li><span className="keys is-word">Drag</span>look around</li><li><span className="keys is-word">Scroll</span>zoom in / out</li><li><span className="keys"><kbd>↵</kbd></span>open what you're facing</li><li><span className="keys"><kbd>⌫</kbd></span>close it again</li></ul>}
     <h4>Things to explore</h4>
-    <ul className="explore">{ALL_SPOTS.map((s) => <li key={s.id}><b>{s.object}</b><span>{s.opens}</span></li>)}</ul>
+    <ul className="explore">{ALL_SPOTS.map((s) => <li key={s.id}><b>{s.label}</b><span>{s.object}</span></li>)}</ul>
     <p>{touch && moveMode === 'buttons' ? 'Open Work or Life and pick one to go straight there.' : 'Walk up to one of them, or use the shortcuts in the bar to go straight there.'}</p>
   </div>
 }
@@ -317,8 +323,8 @@ function AiButton({ compact, locked }) {
 const DiscoIcon = ({ s = 18 }) => <svg viewBox="0 0 24 24" width={s} height={s} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5v17M5 7.5h14M5 16.5h14M8.4 4.3c-1.6 4.9-1.6 10.5 0 15.4M15.6 4.3c1.6 4.9 1.6 10.5 0 15.4"/></svg>
 // Phones in "buttons" mode: a menu of the fun corners (camera, speaker, the dogs)
 const FUN_SPOTS = [
-  { id: 'photos', label: 'Camera', sub: 'Through my lens' },
-  { id: 'music', label: 'Speaker', sub: 'Songs on repeat' },
+  { id: 'photos', label: 'Photos', sub: 'Camera' },
+  { id: 'music', label: 'Song picks', sub: 'Speaker' },
   { id: 'pets', label: 'Rio & Bruno', sub: 'Pet them' },
 ]
 const OB = (d) => <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{d}</svg>
@@ -332,7 +338,7 @@ const OB_ICONS = {
 function PlacesPanel({ hotspot, onGo, preview = false }) {
   return <div className="bar-panel fun-panel" role="dialog" aria-label="Places">
     <h4>Work</h4>
-    {SPOTS.map((s) => <button key={s.id} className={`fun-row${hotspot === s.id ? ' here' : ''}${preview ? ' is-preview' : ''}`} disabled={preview} onClick={() => onGo(s.id)}><span className="fun-ico">{CUES[s.id]?.icon}</span><span className="fun-text"><b>{s.object}</b><small>{s.opens}</small></span>{hotspot === s.id && <small className="fun-here">You’re here</small>}</button>)}
+    {SPOTS.map((s) => <button key={s.id} className={`fun-row${hotspot === s.id ? ' here' : ''}${preview ? ' is-preview' : ''}`} disabled={preview} onClick={() => onGo(s.id)}><span className="fun-ico">{CUES[s.id]?.icon}</span><span className="fun-text"><b>{s.label}</b><small>{s.object}</small></span>{hotspot === s.id && <small className="fun-here">You’re here</small>}</button>)}
   </div>
 }
 function FunPanel({ onGo, hotspot, preview = false }) {
@@ -435,11 +441,11 @@ function BottomBar({ hour, auto, onHour, onAuto, hotspot: hotspotNow, onGo: goNo
         <button className={`bar-btn fun-btn${panel === 'fun' ? ' on' : ''}`} onClick={() => toggle('fun')} disabled={spotsLocked} aria-expanded={panel === 'fun'} title={spotsLocked ? 'Finish the walkthrough first' : 'Camera, speaker and the dogs'}>Life</button>
       </div>}
       {!compact && narrow && <div className="bar-section sec-work">
-        <button className={`bar-btn fun-btn${panel === 'work' ? ' on' : ''}`} onClick={() => toggle('work')} disabled={spotsLocked} aria-expanded={panel === 'work'} title={spotsLocked ? 'Finish the walkthrough first' : 'Books, computer, achievements, files and phone'}>Work</button>
+        <button className={`bar-btn fun-btn${panel === 'work' ? ' on' : ''}`} onClick={() => toggle('work')} disabled={spotsLocked} aria-expanded={panel === 'work'} title={spotsLocked ? 'Finish the walkthrough first' : 'Projects, about me, achievements, resume and contact'}>Work</button>
       </div>}
       <div className="bar-section sec-spots" role="group" aria-label="Go to">
         {!(narrow && !compact) && <div className="bar-spots">
-          {SPOTS.map((s) => <button key={s.id} className={hotspot === s.id && !locked ? 'here' : ''} disabled={spotsLocked} onClick={() => { setPanel(null); setOpen(false); onGo(s.id) }} title={spotsLocked ? 'Finish the walkthrough first' : `Go to the ${s.object.toLowerCase()} · ${s.opens}`}>{s.object}</button>)}
+          {SPOTS.map((s) => <button key={s.id} className={hotspot === s.id && !locked ? 'here' : ''} disabled={spotsLocked} onClick={() => { setPanel(null); setOpen(false); onGo(s.id) }} title={spotsLocked ? 'Finish the walkthrough first' : `Go to the ${s.object.toLowerCase()} · ${s.opens}`}>{s.bar || s.label}</button>)}
         </div>}
         {keepOpen
           ? <div className="sheet-ai"><AiButton compact locked={locked}/></div>
@@ -481,8 +487,8 @@ const CUES = {
 // like the other cues; the one being looked at is dark, the other grey.
 function DeskCue({ hotspot }) {
   const active = hotspot === 'achievements' ? 'achievements' : hotspot === 'projects' ? 'projects' : null
-  return <motion.div className={`look-cue cam-cue desk-cue${isTouch() ? ' is-touch' : ''}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: .35 }}>
-    {[['projects', 'Interact with the computer', 'Look towards the computer to interact with it'], ['achievements', 'Interact with the certificates', 'Look towards the wall to view achievements']].map(([id, title, hint]) =>
+  return <motion.div className={`look-cue cam-cue desk-cue${isTouch() ? ' is-touch' : ''}`} {...pop()}>
+    {[['achievements', 'Interact with the certificates', 'Look towards the wall to view achievements'], ['projects', 'Interact with the computer', 'Look towards the computer to interact with it']].map(([id, title, hint]) =>
       <span key={id} className={`dc-row${active === id ? ' on' : ''}`}><span className="cue-cam">{CUES[id].icon}</span><span className="cue-text"><b>{title}</b><small>{hint}</small></span></span>)}
   </motion.div>
 }
@@ -500,7 +506,7 @@ function RotateBack() {
 function SpotCue({ id }) {
   const touch = isTouch(), cue = CUES[id]
   if (!cue) return null
-  return <motion.div className={`look-cue cam-cue${touch ? ' is-touch' : ''}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: .35 }}>
+  return <motion.div className={`look-cue cam-cue${touch ? ' is-touch' : ''}`} {...pop()}>
     <span className="cue-cam">{cue.icon}</span>
     <span className="cue-text"><b>Interact with {cue.name}</b><small>{touch ? `Tap ${cue.tap || cue.name} or the Interact button to ${cue.does}` : `Press the Interact button or ↵ to ${cue.does}`}</small></span>
   </motion.div>
@@ -542,7 +548,7 @@ function BarDemo({ sceneRef, startPose, onDone }) {
       at(900, () => moveTo('.fun-row', { nth: 'last', d: .9, lin: true }))
       at(1900, () => { panel(null); setPtr(null) })
       at(2200, onDone)
-    } else { // wide window: one sweep along the bar, Books to Phone (~1.8 s)
+    } else { // wide window: one sweep along the bar, Projects to Contact me (~1.8 s)
       moveTo('.bar-spots button', { jump: true })
       at(250, () => moveTo('.bar-spots button', { nth: 'last', d: 1.1, lin: true }))
       at(1500, () => setPtr(null))
@@ -551,7 +557,7 @@ function BarDemo({ sceneRef, startPose, onDone }) {
     return () => { alive = false; timers.forEach(window.clearTimeout); panel(null) }
   }, [sceneRef, startPose, onDone, touch])
   return <>
-    <motion.div className={`look-cue tour-cue demo-cue${touch ? ' is-touch' : ''}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: .4 }}>
+    <motion.div className={`look-cue tour-cue demo-cue${touch ? ' is-touch' : ''}`} {...pop()}>
       <span className="tour-step">Step 4 of 5</span>
       {touch
         ? <><b>Quick access is in the menu</b><small>Tap ☰ for every spot, Life, settings and help</small></>
@@ -585,7 +591,7 @@ function SettingsDemo({ onDone, moveMode, n }) {
     return () => { alive = false; timers.forEach(window.clearTimeout); panel(null); if (sheet && !finished) menu(false) }
   }, [onDone, touch, buttons])
   return <>
-    <motion.div className={`look-cue tour-cue demo-cue${touch ? ' is-touch' : ''}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: .4 }}>
+    <motion.div className={`look-cue tour-cue demo-cue${touch ? ' is-touch' : ''}`} {...pop()}>
       <span className="tour-step">Step {n} of 5</span>
       <b>Settings</b><small>Change the time of day, or switch between this 3D room and the classic 2D site</small>
     </motion.div>
@@ -596,10 +602,10 @@ function SettingsDemo({ onDone, moveMode, n }) {
 // Shown once at the start, after the look-around cue: what there is to find in the room.
 function ExploreCue({ onDismiss, total = 3 }) {
   const touch = isTouch()
-  return <motion.div className={`look-cue explore-cue${touch ? ' is-touch' : ''}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: .4 }}>
+  return <motion.div className={`look-cue explore-cue${touch ? ' is-touch' : ''}`} {...pop()}>
     <span className="tour-step">Step {total} of {total}</span>
     <b>Things to explore</b>
-    <ul className="explore-rows">{ALL_SPOTS.map((s) => <li key={s.id}><span className="cue-cam">{CUES[s.id]?.icon}</span><span className="ex-name">{s.object}</span><small>{s.opens}</small></li>)}
+    <ul className="explore-rows">{ALL_SPOTS.map((s) => <li key={s.id}><span className="cue-cam">{CUES[s.id]?.icon}</span><span className="ex-name">{s.label}</span><small>{s.object}</small></li>)}
       <li key="ai"><span className="cue-cam ex-ai"><AiIcon size={18}/></span><span className="ex-name">Ask Nate</span><small>AI assistant</small></li>
     </ul>
     <small className="explore-foot">{touch ? 'Walk up to one, or use the menu to go straight there' : 'Walk up to one, or use the shortcuts in the bar'}</small>
@@ -644,7 +650,7 @@ function TourCue({ step, onDone, moveMode, mini = false }) {
     return undefined
   }, [step, onDone, buttons])
   const n = step === 'walk' ? 1 : step === 'play' ? 2 : step === 'settings' ? 3 : buttons ? 4 : 2
-  return <motion.div className={`look-cue tour-cue${touch ? ' is-touch' : ''}${phase !== 'ask' ? ' is-open' : ''}`} initial={{ opacity: 0, y: 10 }} animate={phase === 'out' ? { opacity: 0, y: 6 } : { opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: .4, ease: 'easeOut' }}>
+  return <motion.div className={`look-cue tour-cue${touch ? ' is-touch' : ''}${phase !== 'ask' ? ' is-open' : ''}`} initial={pop().initial} animate={phase === 'out' ? pop().exit : pop().animate} exit={pop().exit}>
     <span className="tour-step">{mini ? (buttons ? `Buttons · ${n} of 2` : 'Joystick') : `Step ${n} of 5`}</span>
     {menuOpen
       ? step === 'settings'
@@ -666,7 +672,7 @@ function TourCue({ step, onDone, moveMode, mini = false }) {
 
 // Phones, first thing: how do you want to get around — a joystick, or buttons that take you to each spot?
 function ModeChoice({ onPick }) {
-  return <motion.div className="look-cue mode-cue is-touch" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: .4 }}>
+  return <motion.div className="look-cue mode-cue is-touch" {...pop()}>
     <b>How would you like to move around?</b>
     <div className="mode-opts">
       <button onClick={() => onPick('joystick')}><span className="mode-ico joy"><i/></span><b>Joystick</b><small>Walk around freely</small></button>
@@ -755,7 +761,7 @@ function PhoneScreen({ onClose, getRect }) {
     {/* the same cue box as the camera and résumé: what the notifications do */}
     <AnimatePresence>{rect && !tapped && <motion.div key="note-cue" className={`look-cue cam-cue phone-cue${isTouch() ? ' is-touch' : ''}${cueBox ? ' at-fab' : ''}`} onClick={(e) => e.stopPropagation()}
       style={cueBox ? { left: cueBox.left, right: cueBox.right, bottom: cueBox.bottom, height: cueBox.height } : undefined}
-      initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0, transition: { delay: 1, duration: .35 } }} exit={{ opacity: 0, y: -6, transition: { duration: .25 } }}>
+      {...pop(1)}>
       <span className="cue-cam"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="12" width="18" height="6" rx="2" opacity=".45"/><path d="M14.5 15.5v4.2l1.3-1.1 1 2.1 1-.5-1-2.1h1.7z" fill="currentColor"/></svg></span>
       <span className="cue-text"><b>{isTouch() ? 'Tap a notification to open it' : 'Click a notification to open it'}</b><small>{cueBox ? 'Email, LinkedIn or GitHub' : 'Email me, or find me on LinkedIn and GitHub'}</small></span>
     </motion.div>}</AnimatePresence>
@@ -926,7 +932,7 @@ const BOOK_LAST = 3
 // ← → keys, for the "use the arrows" cues
 const ArrowsIcon = () => <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="8.5" height="10" rx="2"/><rect x="13" y="7" width="8.5" height="10" rx="2"/><path d="m7.8 10-2 2 2 2M16.2 10l2 2-2 2"/></svg>
 // laptop: a cue above the bar (like the "Interact with …" ones) until the arrows are first used
-const ArrowCue = ({ title, hint }) => <motion.div className="look-cue cam-cue arrow-cue" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ delay: .4, duration: .35 }}>
+const ArrowCue = ({ title, hint }) => <motion.div className="look-cue cam-cue arrow-cue" {...pop(.4)}>
   <span className="cue-cam"><ArrowsIcon/></span><span className="cue-text"><b>{title}</b><small>{hint}</small></span>
 </motion.div>
 
@@ -996,7 +1002,7 @@ function BookPages({ onClose, getRect, setSide }) {
   const under = flip ? (() => { const old = bookSpread(flip.from, goTo); return flip.dir > 0 ? [old[0], base[1]] : [base[0], old[1]] })() : base
   return <motion.div className="phone-overlay" onClick={backdropClose(onClose)} exit={{ opacity: 0 }} transition={{ duration: .2 }}>
     <AnimatePresence>{!solo && rect && hint && <ArrowCue key="arrows" title="Use the arrows to turn the pages" hint="Click ← → or press the arrow keys"/>}</AnimatePresence>
-    <AnimatePresence>{solo && rect && hint && <motion.div key="book-cue" className="look-cue cam-cue is-touch book-cue" onClick={stop} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ delay: .3, duration: .35 }}>
+    <AnimatePresence>{solo && rect && hint && <motion.div key="book-cue" className="look-cue cam-cue is-touch book-cue" onClick={stop} {...pop(.3)}>
       <span className="cue-cam"><SwipeIcon/></span>
       <span className="cue-text"><b>Turn the pages</b><small>Swipe or use the arrow keys</small></span>
     </motion.div>}</AnimatePresence>
@@ -1431,10 +1437,10 @@ function AchievementsView({ certId, getRect, onNext, onPrev, onBack }) {
       {/* the same cue boxes as "Pinch to zoom" on the résumé; phones also get one for swiping along the wall */}
       {phone
         // phones: one box with two rows, like the cue at the desk corner
-        ? <AnimatePresence>{!dragged && <motion.div key="swipe-cue" className="look-cue cam-cue desk-cue is-touch" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0, transition: { delay: .8, duration: .35 } }} exit={{ opacity: 0, y: -6, transition: { duration: .25 } }}>
+        ? <AnimatePresence>{!dragged && <motion.div key="swipe-cue" className="look-cue cam-cue desk-cue is-touch" {...pop(.8)}>
             <span className="dc-row on"><span className="cue-cam"><SwipeIcon/></span><span className="cue-text"><b>Swipe left to see the whole wall</b><small>Drag across to move along it</small></span></span>
           </motion.div>}</AnimatePresence>
-        : <motion.div className="look-cue cam-cue achv-cue" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .8, duration: .35 }}>
+        : <motion.div className="look-cue cam-cue achv-cue" {...pop(.8)}>
             <span className="cue-cam">{CUES.achievements.icon}</span>
             <span className="cue-text"><b>Start with the two hackathon wins at the top</b><small>Or click any certificate to see what it was for</small></span>
           </motion.div>}
@@ -1442,7 +1448,7 @@ function AchievementsView({ certId, getRect, onNext, onPrev, onBack }) {
     {/* phones: by Nate's button, for as long as the whole wall is on screen: the top two are the hackathon wins */}
     <AnimatePresence>{phone && !certId && fabCue && <motion.div key="wins-cue" className="look-cue cam-cue phone-cue is-touch at-fab wins-cue"
       style={{ left: fabCue.left, right: fabCue.right, bottom: fabCue.bottom, height: fabCue.height }}
-      initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0, transition: { delay: .8, duration: .35 } }} exit={{ opacity: 0, transition: { duration: .2 } }}>
+      {...pop(.8)}>
       <span className="cue-cam">{CUES.achievements.icon}</span>
       <span className="cue-text"><b>Top 2 are hackathon wins</b><small>Start there, or tap any one</small></span>
     </motion.div>}</AnimatePresence>
@@ -1742,7 +1748,7 @@ function ResumeView({ onClose, getRect, setInsets }) {
         {/* phones: Google Drive's viewer, since some (Android) have no built-in PDF viewer and would just download it */}
         <a className="resume-btn" href={touch ? RESUME_VIEW : RESUME_URL} target="_blank" rel="noreferrer"><OpenIcon/>Open in new tab</a>
       </motion.div>
-      <AnimatePresence>{touch && !pinched && <motion.div key="pinch" className="look-cue cam-cue is-touch resume-cue" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ delay: .3, duration: .35 }}>
+      <AnimatePresence>{touch && !pinched && <motion.div key="pinch" className="look-cue cam-cue is-touch resume-cue" {...pop(.3)}>
         <span className="cue-cam"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.9-4.9M10.5 8v5M8 10.5h5"/></svg></span>
         <span className="cue-text"><b>Pinch to zoom or open it in a new tab</b><small>If the text is too small to read</small></span>
       </motion.div>}</AnimatePresence>

@@ -1457,6 +1457,37 @@ function createScene(canvas, handlers) {
     // achievements: click / tap a certificate to see it; anywhere else goes back to the whole wall
     if(inAchievements()){ const id=pickCert(event); if(id)openCert(id); else backToWall(); return }
     if(event.pointerType==='touch')tapOpen(event)
+    else clickOpen(event)
+  }
+  // laptop: clicking an interactable object opens it, when you're in the space around it (where its cue shows)
+  const STACK=/^(open-book|Line02[3-7]|Object02[1-5])$/
+  const spotUnder=(event)=>{
+    if(!hotspots.length)return null
+    setNdc(event); tapRay.setFromCamera(tapNdc,camera)
+    const hit=tapRay.intersectObjects(scene.children,true).find((h)=>h.object.isMesh&&visibleHit(h.object))
+    if(!hit||hit.distance>6)return null
+    for(let o=hit.object;o;o=o.parent){
+      if(o.name==='box-file')return hotspots.find((h)=>h.id==='resume')||null
+      if(STACK.test(o.name))return hotspots.find((h)=>h.id==='about')||null
+      const h=hotspots.find((x)=>x.obj===o); if(h)return h
+    }
+    return null
+  }
+  const clickOpen=(event)=>{
+    if(state.system||travel||state.allowOpen===false)return
+    const spot=spotUnder(event); if(!spot)return
+    if(spot!==state.hotspot){
+      // only within the space around it where its cue would show: nothing happens for objects across the room
+      if(Math.hypot(spot.pos.x-state.x,spot.pos.z-state.z)>1.6)return
+      state.hotspot=spot; state.nearby=true; handlers.onHotspot?.(spot.id); handlers.onNearby?.(true)
+    }
+    enterSystem()
+  }
+  let hoverAt=0
+  const hoverSpot=(event)=>{
+    if(event.pointerType!=='mouse'||pointer||state.system||inAchievements())return
+    const now=performance.now(); if(now-hoverAt<90)return; hoverAt=now
+    const sp=state.allowOpen!==false&&!travel?spotUnder(event):null; canvas.style.cursor=sp&&(sp===state.hotspot||Math.hypot(sp.pos.x-state.x,sp.pos.z-state.z)<=1.6)?'pointer':''
   }
   // laptop: a hand cursor over the certificates that open
   const hoverCert=(event)=>{ if(pointer||event.pointerType!=='mouse'||!inAchievements())return; canvas.style.cursor=pickCert(event)?'pointer':'' }
@@ -1468,7 +1499,7 @@ function createScene(canvas, handlers) {
     }
     if(!pointer||pointer.id!==event.pointerId||state.system||state.allowLook===false)return; const [dx,dy]=toLocal(event.clientX-pointer.x,event.clientY-pointer.y); pointer.x=event.clientX;pointer.y=event.clientY; const k=event.pointerType==='touch'?2.2:1 /* phones: a short swipe turns further */; state.yaw-=dx*.003*k;state.pitch=THREE.MathUtils.clamp(state.pitch-dy*.002*k,-.75,.32) }
 
-  canvas.addEventListener('pointerdown',pointerDown);canvas.addEventListener('pointermove',pointerMove);canvas.addEventListener('pointermove',hoverCert);canvas.addEventListener('pointerup',pointerUp);canvas.addEventListener('pointercancel',pointerUp)
+  canvas.addEventListener('pointerdown',pointerDown);canvas.addEventListener('pointermove',pointerMove);canvas.addEventListener('pointermove',hoverCert);canvas.addEventListener('pointermove',hoverSpot);canvas.addEventListener('pointerup',pointerUp);canvas.addEventListener('pointercancel',pointerUp)
   const onWheel=(event)=>{event.preventDefault();camera.fov=THREE.MathUtils.clamp(camera.fov+Math.sign(event.deltaY)*2,46,80);camera.updateProjectionMatrix()}
   canvas.addEventListener('wheel',onWheel,{passive:false})
   const resize=()=>{const r={width:canvas.clientWidth,height:canvas.clientHeight};renderer.setSize(r.width,r.height,false);camera.aspect=r.width/Math.max(r.height,1);camera.updateProjectionMatrix()}
@@ -1827,7 +1858,7 @@ function createScene(canvas, handlers) {
       return {left:x0,top:y0,width:x1-x0,height:y1-y0,bodyLeft:bx0,bodyRight:bx1,bodyTop:by0,bodyBottom:by1,rotated:sideways()}
     },
     goToSpot(index){if(!spots[index])return;const spot=nearestFree(spots[index].x,spots[index].z);state.x=spot.x;state.z=spot.z;const target=index===3?spots[0]:desk;state.yaw=target?Math.atan2(-(target.x-state.x),-(target.z-state.z)):-Math.PI/2;state.pitch=0},
-    dispose(){disposed=true;mgr.itemStart=prevStart;mgr.itemEnd=prevEnd;cancelAnimationFrame(frame);['pointermove','pointerdown','keydown','wheel','touchmove'].forEach((e)=>window.removeEventListener(e,poke));observer.disconnect();window.removeEventListener('keydown',onDown);window.removeEventListener('keyup',onUp);window.removeEventListener('blur',clearKeys);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointermove',hoverCert);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointercancel',pointerUp);canvas.removeEventListener('wheel',onWheel);scene.traverse((object)=>{object.geometry?.dispose();if(Array.isArray(object.material))object.material.forEach((m)=>m.dispose());else object.material?.dispose()});groundMaterial?.map?.dispose();wallTexture.dispose();wallSource.dispose();floorTexture.dispose();cabinetTexture.dispose();doorTexture.dispose();desktopTexture.userData.dispose?.();desktopTexture.dispose();exteriorTexture.dispose();renderer.dispose()},
+    dispose(){disposed=true;mgr.itemStart=prevStart;mgr.itemEnd=prevEnd;cancelAnimationFrame(frame);['pointermove','pointerdown','keydown','wheel','touchmove'].forEach((e)=>window.removeEventListener(e,poke));observer.disconnect();window.removeEventListener('keydown',onDown);window.removeEventListener('keyup',onUp);window.removeEventListener('blur',clearKeys);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointermove',hoverCert);canvas.removeEventListener('pointermove',hoverSpot);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointercancel',pointerUp);canvas.removeEventListener('wheel',onWheel);scene.traverse((object)=>{object.geometry?.dispose();if(Array.isArray(object.material))object.material.forEach((m)=>m.dispose());else object.material?.dispose()});groundMaterial?.map?.dispose();wallTexture.dispose();wallSource.dispose();floorTexture.dispose();cabinetTexture.dispose();doorTexture.dispose();desktopTexture.userData.dispose?.();desktopTexture.dispose();exteriorTexture.dispose();renderer.dispose()},
   }
 }
 

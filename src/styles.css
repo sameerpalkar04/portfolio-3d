@@ -2247,3 +2247,21 @@ body.cert-viewing .bottom-bar .bar-open.is-back{display:none!important}
 
 /* phones: Back to certificates stretches across its row, label centred */
 .cert-back-phone{justify-content:center}
+
+/* laptop: a wider "Things to explore" card */
+.look-cue.explore-cue:not(.is-touch){width:440px;max-width:calc(100vw - 48px);box-sizing:border-box}
+/* laptop only: the smaller cues' grey hint at the bar's text size (12px), heading scaled with it, box ~1.2x to keep the same look (phone cues keep their size) */
+.look-cue:is(.cam-cue,.tour-cue,.desk-cue):not(.is-touch):not(.at-fab) b{font-size:13.5px}
+.look-cue:is(.cam-cue,.tour-cue,.desk-cue):not(.is-touch):not(.at-fab) small{font-size:12px}
+.look-cue.cam-cue:not(.is-touch):not(.at-fab){gap:14px;padding:12px 19px}
+.look-cue.cam-cue:not(.is-touch):not(.at-fab) .cue-cam{width:40px;height:40px;border-radius:11px}
+.look-cue.cam-cue:not(.is-touch):not(.at-fab) .cue-cam svg{width:22px;height:22px}
+.look-cue.cam-cue:not(.is-touch):not(.at-fab):not(.turned){width:max-content;min-width:432px;max-width:calc(100vw - 32px)}
+.look-cue:is(.cam-cue,.tour-cue,.desk-cue):not(.is-touch):not(.at-fab) small{white-space:nowrap}
+.achv-cues .look-cue.cam-cue.cam-cue:not(.is-touch):not(.at-fab){width:auto}
+.look-cue.desk-cue:not(.is-touch):not(.at-fab){gap:10px;padding:13px 19px}
+.look-cue.tour-cue:not(.is-touch){gap:10px;padding:17px 24px 14px}
+.look-cue:is(.tour-cue,.demo-cue):not(.is-touch){width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box}
+/* the "software engineer · city" line under the name: solid white, a tight dark shadow and a touch larger so it reads on light walls */
+.name-tag.is-corner p{color:#fff;font-weight:600;font-size:12px;letter-spacing:.06em;text-shadow:0 1px 2px rgba(0,0,0,.55),0 0 10px rgba(0,0,0,.35)}
+@media(max-width:720px){.name-tag.is-corner p{font-size:10px}}
