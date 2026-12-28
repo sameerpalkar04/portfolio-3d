@@ -110,10 +110,7 @@
 .cl-foot{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:28px 0 8px;border-top:1px solid var(--line);font:400 13px 'JetBrains Mono',monospace;color:var(--muted)}
 
 /* Nate, same button as in the room */
-.cl-nate{position:fixed;right:clamp(14px,2.4vw,28px);bottom:calc(clamp(14px,2.4vw,28px) + env(safe-area-inset-bottom));z-index:8}
-.cl-nate .ai-wrap{visibility:visible;position:relative;right:auto;bottom:auto}
-.cl-nate .ai-btn{width:52px;height:52px;border-radius:14px;padding:0;background:#e2673f;box-shadow:0 6px 18px rgba(0,0,0,.18)}
-.cl-nate .nate-panel:not(.is-touch){bottom:calc(100% + 12px)}
+
 .cl-page{padding-bottom:110px}
 
 /* tablets / narrow laptop windows: headings above their sections */

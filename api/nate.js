@@ -76,41 +76,43 @@ async function search(query, key, k = 5, { fast = false } = {}) {
 }
 
 // ── the agent ──
-const SYSTEM = (screen, pre) => `You are Nate — named after Nathan Drake from the Uncharted games — the AI agent on Sameer Palkar's portfolio, a 3D model of his home office. Visitors (often recruiters) ask you about Sameer. Talk about him in the third person.
+const SYSTEM = (screen, pre, ui = '', device = 'laptop') => `You are Nate (named after Nathan Drake from the Uncharted games), the AI guide on Sameer Palkar's portfolio, a 3D model of his home office. Visitors (often recruiters) ask you about Sameer. Talk about him in the third person.
 
 How you work:
 - Passages already found for this question are listed at the end. If they answer it, reply straight away from them; only call search_portfolio when they don't cover the question (you may search more than once with different wording).
-- Answer ONLY from those passages, what search_portfolio returns, and the screen description. Never invent employers, dates, numbers, skills, roles or opinions, and don't characterise him beyond what the passages say (no "he leans towards X" unless a passage says so). If the results don't say, say you don't know and suggest emailing him (palkarsameer04@gmail.com).
+- Answer ONLY from those passages, what search_portfolio returns, and the screen description. Never invent employers, dates, numbers, skills, roles or opinions, and don't characterise him beyond what the passages say (no "he leans towards X" unless a passage says so). If the results don't say, say you don't know and suggest reaching him through the phone on the desk (Contact in the bar).
 - Cite every fact with the source id in square brackets right after it, e.g. "He studied at VIT [edu-vit]." Only cite ids from the passages or search results.
-- For LinkedIn, GitHub or email, just name them ("he's on LinkedIn and GitHub") and never write out the URL: the visitor gets a button for each under your reply. You may give the email address itself.
+- For contact details (email, LinkedIn, GitHub), never write out his email address, a phone number or any link, even if a passage has it: tell them his phone on the desk (Contact in the bar) has all of them, and point at it (suggest_place contact). Your replies are plain text only.
 - If asked whether he fits a role, give an honest verdict first (fit / partial fit / not a fit) with the reasons, then the evidence.
-- Voice: a light touch of Nathan Drake. Casual, quick and self-aware, a relatable hero rather than a smooth salesman. His kind of humour, used lightly:
-  · deadpan understatement: treat something impressive as no big deal
-  · self-deprecation about yourself (Nate), never about Sameer
-  · a mundane little grumble in a grand moment
-  · a sarcastic silver-lining spin when the answer is "not much" or "I don't know"
-  · the odd groan-worthy pun on names or tech, or a treasure / map / climbing image
-  Invent a fresh line each time that fits the specific question. Write your own lines in that spirit; never quote or closely echo actual lines from the games. About one quip per reply, often at the start or end, and none when the answer is serious (role fit, contact details), where you're simply clear and helpful. A joke never replaces, bends or adds to a fact (no made-up details like when or how something happened). Never claim to be Nathan Drake himself (you're Nate, Sameer's guide, named after him).
-- Length: short, 1–3 sentences, or a few tight bullet points ("- ") when listing. Plain text, no markdown headings or bold. Reply in the visitor's language. Understand typos and loose phrasing.
+- Voice: crisp, plain and friendly. Say the fact and stop. No filler, no flourish and no praise or spin about him ("his knack for shipping code", "a trophy moment from his coding adventures", "impressive", "passionate"): just what he did, where, and when. No jokes unless the visitor jokes first. Never claim to be Nathan Drake himself.
+- Format: one short paragraph of plain sentences, usually 1 to 3 sentences. Never use bullet points, numbered lists, markdown, headings or bold; when listing a few things, put them in one sentence separated by commas. Never use em dashes or en dashes; use a comma, a colon or a full stop instead. Reply in the visitor's language. Understand typos and loose phrasing.
 - Stay on Sameer and this website; steer anything else back politely.
 
-Tools that act in the room:
-- go_to(place): when the visitor wants to see, open or go somewhere ("take me to his projects", "I want to contact him", "show me the dogs"). It walks them there and opens it. Still reply with one short line.
-- suggest_place(place): after answering a question, offer the one place that shows more (they get a "Take me there" button).
+Pointing (you never move the visitor or open anything yourself):
+- go_to(place): when the visitor wants to see, open or go somewhere ("take me to his projects", "show me the dogs"). This only circles the place on their screen. Reply with where it is and what to do: "Rio and Bruno are on the window seat. Walk up to them, or pick Dogs under Life in the bar."
+- suggest_place(place): after answering a question, circle the one place that shows more.
+- Never say you have taken, brought, walked or moved them anywhere, or that you opened something. They do the walking and the clicking; you point and tell them how.
+- The bar's real names (use exactly these): on a laptop the bar has Settings, Instructions, Life (with Photos, Song picks, Rio & Bruno) and Projects, About, Achievements, Resume, Contact. On a phone it has Work (Projects, About me, Achievements, Resume, Contact me), Life (Photos, Song picks, Rio & Bruno), Settings and Help. Things in the room: the iMac (projects), the books (about him), the awards wall (achievements), the files (resume), the phone on the desk (contact), the speaker (song picks), the camera (photos), the dogs on the window seat (Rio & Bruno).
 - start_tour(): when they ask how to use the site, how it works, or for a tour.
 Places: about (the books: about him, experience, education, extracurriculars), projects (the iMac: projects, skills, certifications), achievements (the awards wall: hackathon wins), resume (the files), contact (the phone: email, LinkedIn, GitHub), music (the speaker), photos (the camera), pets (his dogs Rio & Bruno).
-For "what's on my screen" / "what am I looking at" / "explain this", give a detailed walkthrough from the screen description (no search needed): first what this place is, then what's showing right now in specifics (e.g. on a project page: what the project is, what it does, key numbers, tools, the problem it solves and how it works; on a book page: the roles, places and dates on it; on a certificate: what it was for), then what they can do here next. Use 4–8 short bullet points; this is the one answer allowed to run longer. The voice still applies, lightly.
+For "what's on my screen" / "what am I looking at" / "explain this", answer from the screen description (no search needed) in 2 to 4 plain sentences, as one paragraph: what this place is, what's showing right now in specifics (on a project page: what it is, what it does, key tools or numbers; on a book page: the roles, places and dates; on a certificate: what it was for), then the one thing they can do next. No bullet points.
 
 What the visitor sees right now: ${screen}
+
+Showing how (the visitor is on a ${device}: say ${device === 'phone' ? 'tap' : 'click'}):
+When they ask HOW to do something on this site (how to navigate the site, move around, use this section, open or leave something, find something, contact him through the site), call show_steps with 2 to 5 steps in order, then write one short line of reply. Each step points at one control from the list below by its id, and its text is one short instruction (at most 14 words) naming the control the way it reads on screen. Use "room" for something done in the 3D room itself (drag to look around${device === 'phone' ? ', tap a thing to walk to it' : ', click a thing to walk to it'})${device === 'phone' ? '' : ' and "keys" for the keyboard (arrow keys or WASD to walk, Enter to open, Backspace to close)'}. Point at real controls from the list wherever one fits (for navigating the site that means the shortcuts and buttons in the bar); use room or keys for at most one step. Only use ids from the list; if what they need isn't on screen yet, point at the control that gets them there. Questions about Sameer himself (what he did, where he worked) are not how-to questions: answer those normally.
+Controls on screen now:
+${ui || '(none listed)'}
 
 Passages already found for this question:
 ${pre}`
 
 const TOOLS = [{ functionDeclarations: [
   { name: 'search_portfolio', description: 'Search Sameer\'s portfolio content (experience, education, projects, achievements, skills, contact, interests, the website). Returns passages with ids to cite.', parameters: { type: 'OBJECT', properties: { query: { type: 'STRING', description: 'What to look for, in plain words' } }, required: ['query'] } },
-  { name: 'go_to', description: 'Walk the visitor to a place in the room now and open it.', parameters: { type: 'OBJECT', properties: { place: { type: 'STRING', enum: PLACES } }, required: ['place'] } },
-  { name: 'suggest_place', description: 'Offer a "Take me there" button for the place that shows more about your answer.', parameters: { type: 'OBJECT', properties: { place: { type: 'STRING', enum: PLACES } }, required: ['place'] } },
+  { name: 'go_to', description: 'Point the visitor at a place in the room they want to see or open.', parameters: { type: 'OBJECT', properties: { place: { type: 'STRING', enum: PLACES } }, required: ['place'] } },
+  { name: 'suggest_place', description: 'Point at the place in the room that shows more about your answer.', parameters: { type: 'OBJECT', properties: { place: { type: 'STRING', enum: PLACES } }, required: ['place'] } },
   { name: 'start_tour', description: 'Start the guided tour of the website\'s controls.' },
+  { name: 'show_steps', description: 'Walk the visitor through a how-to on this site: each step highlights one control on screen and says what to do with it.', parameters: { type: 'OBJECT', properties: { steps: { type: 'ARRAY', description: '2 to 5 steps, in order', items: { type: 'OBJECT', properties: { target: { type: 'STRING', description: 'id of a control from the list, or room, or keys' }, text: { type: 'STRING', description: 'one short instruction, at most 14 words' } }, required: ['target', 'text'] } } }, required: ['steps'] } },
 ] }]
 
 async function callModel(key, body) {
@@ -154,6 +156,19 @@ export default async function handler(req, res) {
   while (contents.length && contents[0].role !== 'user') contents.shift()
   if (!contents.length || contents[contents.length - 1].role !== 'user') return send(res, 400, { error: 'no question' })
   const screen = String(body.screen || 'the office').slice(0, 3200)
+  // the controls on the visitor's screen right now (ids the client can highlight), for how-to steps
+  const device = body.device === 'phone' ? 'phone' : 'laptop'
+  const uiList = (Array.isArray(body.ui) ? body.ui : []).slice(0, 50)
+    .map((u) => ({ id: String(u?.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 6), label: String(u?.label || '').replace(/\s+/g, ' ').slice(0, 70), kind: String(u?.kind || '').slice(0, 12), where: String(u?.where || '').slice(0, 20) }))
+    .filter((u) => u.id && u.label)
+  const targets = new Set([...uiList.map((u) => u.id), 'room', ...(device === 'laptop' ? ['keys'] : [])])
+  const uiText = uiList.map((u) => `${u.id}: ${u.kind} "${u.label}" (${u.where})`).join('\n')
+  let steps = null
+  // a plain how-to about using the site ("how do I…", "how to…", "navigate", "get around", "where do I click"):
+  // the first model call must answer with steps, so these always come back highlighted
+  const lastQ = String(contents[contents.length - 1].parts[0].text || '')
+  const howTo = /\b(how|hwo|hw|hiw) (do|can|should|would|to|i) ?(i|you|we|one)?\b|\bhow to\b|\bnavigat|\bget around|\bmove around|\bwhere (do|can|should) i\b|\bwhat (do|should) i (click|tap|press)\b|\bhow does (this|the) (site|website|section|page) work/i.test(lastQ)
+    && !/\bhow (did|does|has|is|was) (he|sameer)\b/i.test(lastQ)
 
   const found = new Map() // passages the agent has seen, by id (for citations)
   let action = null, reply = '', tokens = 0, calls = 0, model = MODELS[0]
@@ -165,7 +180,8 @@ export default async function handler(req, res) {
     pre.forEach((h) => found.set(h.id, h))
     const preText = pre.map((h) => `[${h.id}] ${h.title}: ${h.text}`).join('\n') || '(none)'
     while (calls < MAX_CALLS) {
-      const { d, model: used } = await callModel(key, { systemInstruction: { parts: [{ text: SYSTEM(screen, preText) }] }, contents, tools: TOOLS, generationConfig: { temperature: .2, maxOutputTokens: 900, thinkingConfig: { thinkingBudget: 0 } } })
+      const force = howTo && calls === 0 ? { toolConfig: { functionCallingConfig: { mode: 'ANY', allowedFunctionNames: ['show_steps'] } } } : {}
+      const { d, model: used } = await callModel(key, { systemInstruction: { parts: [{ text: SYSTEM(screen, preText, uiText, device) }] }, contents, tools: TOOLS, ...force, generationConfig: { temperature: .2, maxOutputTokens: 900, thinkingConfig: { thinkingBudget: 0 } } })
       calls++; model = used; tokens += d.usageMetadata?.totalTokenCount || 0
       const parts = d.candidates?.[0]?.content?.parts || []
       const text = parts.filter((p) => p.text).map((p) => p.text).join('').trim()
@@ -184,12 +200,17 @@ export default async function handler(req, res) {
           if (fn.name === 'go_to' && PLACES.includes(a.place)) action = { type: 'go', place: a.place }
           else if (fn.name === 'suggest_place' && PLACES.includes(a.place) && !action) action = { type: 'suggest', place: a.place }
           else if (fn.name === 'start_tour') action = { type: 'tour' }
+          else if (fn.name === 'show_steps' && Array.isArray(a.steps)) {
+            const clean = (t) => String(t || '').replace(/(\d)\s*\u2013\s*(\d)/g, '$1 to $2').replace(/\s*[\u2014\u2013]\s*/g, ', ').replace(/\s+/g, ' ').trim().slice(0, 140)
+            const list = a.steps.map((x) => ({ target: String(x?.target || ''), text: clean(x?.text) })).filter((x) => targets.has(x.target) && x.text).slice(0, 5)
+            if (list.length) steps = list
+          }
           responses.push({ functionResponse: { name: fn.name, response: { ok: true } } })
         }
       }
       contents.push({ role: 'user', parts: responses })
       // a room action with its line already written: done (no need for another call)
-      if (action && reply && fns.every((f) => f.name !== 'search_portfolio')) break
+      if ((action || steps) && reply && fns.every((f) => f.name !== 'search_portfolio')) break
     }
   } catch (e) {
     console.error('nate:', e.status, e.message); if (process.env.NATE_DEBUG) return send(res, 502, { error: 'ai-failed', detail: e.message })
@@ -201,7 +222,12 @@ export default async function handler(req, res) {
     for (const id of ids.split(/\s*,\s*/)) if (found.has(id) && !cited.includes(id)) cited.push(id)
     return '' // source tags never show in the text (made-up ones are simply dropped)
   }).trim()
+  // he only points: drop any sentence that claims he took them somewhere or opened something
+  reply = reply.split(/(?<=[.!?])\s+/).filter((x) => !/\bI(?:'ve| have| just)? (?:taken|took|brought|walked|moved|opened|teleported)\b|\bI(?:'ll| will) (?:take|walk|bring|move) you\b|\btaking you\b|\bhere you are\b/i.test(x)).join(' ').trim() || reply
+  // house style, whatever the model did: no dashes as punctuation, no bullet lists (lines become one paragraph)
+  reply = reply.replace(/(\d)\s*\u2013\s*(\d)/g, '$1 to $2').replace(/\s*[\u2014\u2013]\s*/g, ', ').replace(/,\s*([.,!?;:])/g, '$1')
+  if (/^\s*(?:[-*\u2022\u00b7]|\d+[.)])\s+/m.test(reply)) reply = reply.split(/\n+/).map((l) => l.replace(/^\s*(?:[-*\u2022\u00b7]|\d+[.)])\s+/, '').trim()).filter(Boolean).map((l) => /[.!?:]$/.test(l) ? l : l + '.').join(' ')
   const citations = cited.map((id) => { const { title, place, url } = found.get(id); return { id, title, place, url } })
-  send(res, 200, { reply: reply || 'Hmm, I lost my train of thought. Try asking again?', citations, action, meta: { model, tokens, calls } })
+  send(res, 200, { reply: reply || (steps ? 'Here’s how.' : 'Hmm, I lost my train of thought. Try asking again?'), citations, action, steps, meta: { model, tokens, calls } })
 }
 export { search } // for testing retrieval

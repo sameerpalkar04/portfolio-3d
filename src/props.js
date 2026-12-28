@@ -1500,3 +1500,52 @@ export function createPinboard({ width = .8, height = .46, badges = [], pins = [
   }
   return g
 }
+
+// Paper toss (an easter egg): a crumpled sheet of paper, and a wastepaper bin to throw it into.
+export const PAPER = { r: .034 }
+export function createPaperBall(seed = 1) {
+  const g = new THREE.IcosahedronGeometry(PAPER.r, 2)
+  const p = g.attributes.position, v = new THREE.Vector3()
+  const rnd = (k) => { const x = Math.sin(k * 127.1 + seed * 311.7) * 43758.5453; return x - Math.floor(x) }
+  // crumpled: every corner pushed in or out a little, so the faces catch the light like creased paper
+  const seen = new Map()
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i)
+    const key = `${v.x.toFixed(4)},${v.y.toFixed(4)},${v.z.toFixed(4)}`
+    if (!seen.has(key)) seen.set(key, .72 + rnd(seen.size + 1) * .42)
+    v.multiplyScalar(seen.get(key)); p.setXYZ(i, v.x, v.y, v.z)
+  }
+  g.computeVertexNormals()
+  const m = new THREE.MeshStandardMaterial({ color: '#f2efe6', roughness: .96, metalness: 0, flatShading: true })
+  const ball = new THREE.Mesh(g, m); ball.name = 'paper-ball'; ball.castShadow = false; ball.receiveShadow = true
+  return ball
+}
+export const BIN = { rTop: .13, rBottom: .105, h: .31 }
+// a black wire-mesh wastepaper basket: see-through sides (so the paper inside shows), a solid rolled rim on top and
+// a solid band round the base
+function meshTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64
+  const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 64, 64)
+  x.strokeStyle = '#fff'; x.lineWidth = 5.5; x.lineCap = 'square'
+  for (const [a, b, d, e] of [[0, 0, 64, 64], [-32, 0, 32, 64], [32, 0, 96, 64], [64, 0, 0, 64], [32, 0, -32, 64], [96, 0, 32, 64]]) { x.beginPath(); x.moveTo(a, b); x.lineTo(d, e); x.stroke() }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8
+  return t
+}
+export function createWasteBin() {
+  const g = new THREE.Group(); g.name = 'paper-bin'
+  const black = new THREE.MeshStandardMaterial({ color: '#1c1d1f', roughness: .45, metalness: .35 })
+  const tex = meshTexture(); tex.repeat.set(58, 24) // diamonds about 1.3 cm across
+  const wire = new THREE.MeshStandardMaterial({ color: '#1f2022', roughness: .5, metalness: .4, alphaMap: tex, transparent: true, opacity: .96, side: THREE.DoubleSide, depthWrite: false })
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(BIN.rTop, BIN.rBottom, BIN.h - .03, 64, 1, true), wire)
+  wall.position.y = .03 + (BIN.h - .03) / 2; wall.receiveShadow = true; wall.renderOrder = 2; g.add(wall)
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(BIN.rBottom + .001, BIN.rBottom + .003, .034, 64, 1, true), new THREE.MeshStandardMaterial({ color: '#1c1d1f', roughness: .45, metalness: .35, side: THREE.DoubleSide }))
+  band.position.y = .017; band.castShadow = true; band.receiveShadow = true; g.add(band)
+  const base = new THREE.Mesh(new THREE.CircleGeometry(BIN.rBottom, 48), black)
+  base.rotation.x = -Math.PI / 2; base.position.y = .004; base.receiveShadow = true; g.add(base)
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(BIN.rTop, .007, 10, 64), new THREE.MeshStandardMaterial({ color: '#202124', roughness: .3, metalness: .5 }))
+  rim.rotation.x = Math.PI / 2; rim.position.y = BIN.h - .004; rim.castShadow = true; g.add(rim)
+  const lip = new THREE.Mesh(new THREE.CylinderGeometry(BIN.rTop + .002, BIN.rTop - .002, .016, 64, 1, true), new THREE.MeshStandardMaterial({ color: '#202124', roughness: .3, metalness: .5, side: THREE.DoubleSide }))
+  lip.position.y = BIN.h - .012; g.add(lip)
+  g.userData.walk = wall
+  return g
+}

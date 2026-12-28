@@ -81,7 +81,7 @@ function FeedbackButton({ className = 'cl-btn', icon, label, done, doneLabel, on
   </Tag>
 }
 
-export function ClassicSite({ contacts = [], onView, nate, slowNotice = false }) {
+export function ClassicSite({ contacts = [], onView, slowNotice = false }) {
   const [theme, setTheme] = useState(() => store.get('classic-theme') || (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
   useEffect(() => { store.set('classic-theme', theme) }, [theme])
   // light ↔ dark: a soft crossfade of the whole page where the browser supports it, colour transitions otherwise
@@ -204,7 +204,6 @@ export function ClassicSite({ contacts = [], onView, nate, slowNotice = false })
           <motion.button className="cl-btn ghost" onClick={() => onView?.('interactive')} {...tap}>{Icon.cube}<span>Explore the 3D room</span></motion.button>
         </div>
     </footer>
-    {nate && <div className="cl-nate">{nate}</div>}
     <AnimatePresence>{cert && <motion.div key="cert" className="cl-lightbox" role="dialog" aria-label={cert.title} onClick={() => setCert(null)}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .2 }}>
       <motion.figure onClick={(e) => e.stopPropagation()} initial={{ scale: .94, y: 10 }} animate={{ scale: 1, y: 0 }} exit={{ scale: .96, y: 6 }} transition={{ duration: .25, ease: [.2, .8, .2, 1] }}>
