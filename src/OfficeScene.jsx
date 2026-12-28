@@ -1498,12 +1498,12 @@ function createScene(canvas, handlers) {
     return null
   }
   const inAchievements=()=>state.system&&state.hotspot?.id==='achievements'
-  // ── PAPER TOSS ── press a sheet of paper to pick it up (it comes into your hand), flick up to throw it. A short or
-  // slow release puts it back. In the bin: a quiet "Swish!" by the bin. After five throws, the score, then the paper
+  // ── PAPER TOSS ── press a sheet of paper to pick it up (it comes into your hand), press and hold to aim, let go to throw.
+  // In the bin: a quiet "Swish!" by the bin. After five throws, the score, then the paper
   // goes back to the cabinet. Nothing announces any of it.
-  // The paper stays in your hand after you pick it up, so you can walk over to the bin and turn to face it; a quick
-  // upward flick anywhere then throws it (a slow drag still just looks around). Flicking during the pick-up throws
-  // straight away. Left in hand for a while, or when a close-up opens, it goes back to the cabinet.
+  // The paper stays in your hand after you pick it up, so you can walk over to the bin and turn to face it, then press
+  // and hold anywhere to aim (a quick drag still just looks around). Holding on during the pick-up aims straight away.
+  // Left in hand for a while, or when a close-up opens, it goes back to the cabinet.
   let tossActiveAt=0, tossGreeted=false, tossCarry=null, tossAim=null, tossCarryAt=0, tossThrows=0, tossMade=0, tossDoneAt=0
   const tossRay=new THREE.Raycaster(); tossRay.layers.set(5)
   const sceneRay=new THREE.Raycaster(), tv=new THREE.Vector3(), tv2=new THREE.Vector3()
@@ -1518,16 +1518,6 @@ function createScene(canvas, handlers) {
     const move=(e)=>{ if(e.pointerId!==id)return; samples.push({x:e.clientX,y:e.clientY,t:performance.now()}); while(samples.length>2&&samples[samples.length-1].t-samples[0].t>140)samples.shift(); onMove?.(e) }
     const up=(e)=>{ if(e.pointerId!==id)return; window.removeEventListener('pointermove',move,true); window.removeEventListener('pointerup',up,true); window.removeEventListener('pointercancel',up,true); onUp(e,samples) }
     window.addEventListener('pointermove',move,true); window.addEventListener('pointerup',up,true); window.addEventListener('pointercancel',up,true)
-  }
-  // a flick: a quick upward swipe, still moving when the finger / button let go
-  const flickOf=(e,samples)=>{
-    if(e.type==='pointercancel')return null
-    const now=performance.now(), s=samples.filter((x)=>now-x.t<160), a=s[0], z=s[s.length-1]
-    if(!a||!z||z===a||now-z.t>120)return null
-    const H=Math.max(canvas.clientHeight,1), dt=Math.max((z.t-a.t)/1000,.016)
-    const [dx,dy]=toLocal(z.x-a.x,z.y-a.y), vx=dx/H/dt, vy=dy/H/dt // screen heights per second; up is negative
-    if(-vy<.9)return null
-    return { F:THREE.MathUtils.clamp(-vy*1.15,1.4,7.5), L:THREE.MathUtils.clamp(vx*.9,-3,3) }
   }
   let tossHover=null, tossHoverAt=0
   const paperUnder=(event)=>{
@@ -1546,11 +1536,7 @@ function createScene(canvas, handlers) {
     if(b!==tossHover){ glow(tossHover,false); glow(b,true); tossHover=b }
   }
   const tossHome=(b)=>{ b.mode='home'; b.t=0; b.from={pos:b.mesh.position.clone(),quat:b.mesh.quaternion.clone()}; b.inBin=false; if(tossCarry===b)tossCarry=null }
-  const flickVel=({F,L})=>{
-    const dir=camera.getWorldDirection(tv), fwd=tv2.set(dir.x,0,dir.z).normalize(), right=new THREE.Vector3(-fwd.z,0,fwd.x)
-    const v=fwd.clone().multiplyScalar(F).addScaledVector(right,L); v.y=F*.5+.7+dir.y*F*.6; return v
-  }
-  const tossThrow=(b,vel,assist=true)=>{
+  const tossThrow=(b,vel,assist=false)=>{
     b.vel.copy(vel)
     // a light aim assist: a throw that would come down within ~35 cm of the bin is nudged partway toward its opening
     if(paperBin&&assist){
@@ -1580,33 +1566,35 @@ function createScene(canvas, handlers) {
     b.mode='held'; b.t=0; b.from={pos:b.mesh.position.clone(),quat:b.mesh.quaternion.clone()}; tossCarry=b; tossCarryAt=tossActiveAt=performance.now()
     tossAim={x:tapNdc.x,y:tapNdc.y}
     canvas.setPointerCapture?.(event.pointerId)
-    trackPress(event,(e)=>{ setNdc(e); tossAim={x:tapNdc.x,y:tapNdc.y} },(e,samples)=>{ const f=event.pointerType!=='mouse'&&flickOf(e,samples); if(f&&tossCarry===b)tossThrow(b,flickVel(f)); else tossAim=null })
+    if(event.pointerType==='mouse')trackPress(event,(e)=>{ setNdc(e); tossAim={x:tapNdc.x,y:tapNdc.y} },()=>{ tossAim=null })
+    else{ event.__toss=true; tossAim=null; startCharge(event,b,380) } // phones: keep holding to aim straight away
     return true
   }
-  // with paper in hand, any press is watched: a flick throws it (and the view stays where it was before the flick)
+  // with paper in hand, any press is watched: press and hold (a moment, without moving) to start aiming. The dotted
+  // arc lands wherever the pointer points, and the view holds still while you aim. Let go to throw. A quick drag
+  // (moving before aiming starts) is still a look around. Phones aim a little above the finger, so the end of the
+  // arc isn't hidden under it.
   let tossCharge=null, tossSwallowUntil=0, tossAiming=false
   const tossWatch=(event)=>{
     if(!tossCarry)return
-    const b=tossCarry, was={yaw:state.yaw,pitch:state.pitch}, t0=performance.now()
-    if(event.pointerType==='mouse'){
-      // laptops: press and hold (a moment, without moving) to start aiming. The dotted arc lands wherever the cursor
-      // points; move it onto the bin and the arc and the bin's rim turn orange: let go. A quick drag (moving before
-      // aiming starts) is still a look around.
-      setNdc(event)
-      tossCharge={b,t0,ndc:tapNdc.clone(),x0:event.clientX,y0:event.clientY,was,moved:false,aiming:false}
-      trackPress(event,(e)=>{
-        const c=tossCharge; if(!c)return
-        if(!c.aiming){ if(Math.hypot(e.clientX-c.x0,e.clientY-c.y0)>6)c.moved=true; return }
-        setNdc(e); c.ndc.copy(tapNdc)
-      },(e)=>{
-        const c=tossCharge; tossCharge=null; tossAiming=false
-        if(!c||!c.aiming||e.type==='pointercancel'||tossCarry!==b)return
-        tossSwallowUntil=performance.now()+250
-        const aim=aimSolve(c.ndc); tossThrow(b,aim.vel,false); b.noDrag=true
-      })
-      return
-    }
-    trackPress(event,null,(e,samples)=>{ const f=flickOf(e,samples); if(f&&tossCarry===b&&performance.now()-t0<450){ state.yaw=was.yaw; state.pitch=was.pitch; tossThrow(b,flickVel(f)) } })
+    if(event.pointerType!=='mouse')event.__toss=true // (not a press-and-hold for Nate)
+    startCharge(event,tossCarry,event.pointerType==='mouse'?170:220)
+  }
+  const aimNdc=(e)=>setNdc(e.pointerType==='mouse'?e:{clientX:e.clientX,clientY:e.clientY-70})
+  const startCharge=(event,b,hold)=>{
+    const was={yaw:state.yaw,pitch:state.pitch}, slop=event.pointerType==='mouse'?6:10
+    aimNdc(event)
+    tossCharge={b,t0:performance.now(),hold,touch:event.pointerType!=='mouse',ndc:tapNdc.clone(),x0:event.clientX,y0:event.clientY,was,moved:false,aiming:false}
+    trackPress(event,(e)=>{
+      const c=tossCharge; if(!c)return
+      if(!c.aiming){ if(Math.hypot(e.clientX-c.x0,e.clientY-c.y0)>slop)c.moved=true; return }
+      aimNdc(e); c.ndc.copy(tapNdc)
+    },(e)=>{
+      const c=tossCharge; tossCharge=null; tossAiming=false
+      if(!c||!c.aiming||e.type==='pointercancel'||tossCarry!==b)return
+      tossSwallowUntil=performance.now()+250
+      const aim=aimSolve(c.ndc); tossThrow(b,aim.vel,false); b.noDrag=true
+    })
   }
   // where the cursor points, and the throw that lands there: on the bin (its opening or its side), dead centre into it
   const aimRay=new THREE.Raycaster()
@@ -1661,7 +1649,7 @@ function createScene(canvas, handlers) {
   const tossStep=(dt)=>{
     if(tossCarry&&(state.system||focus||hold||performance.now()-tossCarryAt>45000))tossHome(tossCarry)
     const ch=tossCharge
-    if(ch&&!ch.aiming&&!ch.moved&&tossCarry===ch.b&&performance.now()-ch.t0>170){ ch.aiming=true; tossAiming=true; state.yaw=ch.was.yaw; state.pitch=ch.was.pitch }
+    if(ch&&!ch.aiming&&!ch.moved&&tossCarry===ch.b&&performance.now()-ch.t0>ch.hold){ ch.aiming=true; tossAiming=true; if(ch.touch)navigator.vibrate?.(8); state.yaw=ch.was.yaw; state.pitch=ch.was.pitch }
     if(ch&&ch.aiming)tossActiveAt=performance.now()
     if(ch&&ch.aiming&&tossCarry===ch.b){ const aim=aimSolve(ch.ndc); drawArc(aim);  }
     else if(arcDots.visible)arcDots.visible=false
@@ -1750,7 +1738,7 @@ function createScene(canvas, handlers) {
     if(!p||event.type!=='pointerup')return
     const tap=Math.hypot(event.clientX-p.x0,event.clientY-p.y0)<10&&performance.now()-p.t0<(event.pointerType==='touch'?350:600)
     if(!tap)return
-    if(event.pointerType==='mouse'&&(tossCarry||performance.now()<tossSwallowUntil))return // (a throw, or aiming one)
+    if((event.pointerType==='mouse'&&tossCarry)||performance.now()<tossSwallowUntil)return // (a throw, or aiming one)
     // achievements: click / tap a certificate to see it; anywhere else goes back to the whole wall
     if(inAchievements()){ const id=pickCert(event); if(id)openCert(id); else backToWall(); return }
     if(event.pointerType==='touch')tapOpen(event)

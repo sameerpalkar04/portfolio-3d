@@ -415,7 +415,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null }) {
   const boxGlide = useRef(false)
   const [tick, setTick] = useState(0) // bumps when something of the site's moved under him
   const [hold, setHold] = useState(null) // phones: the finger, while a press is filling
-  const [kb, setKb] = useState(0) // phones: how much of the screen the keyboard covers
+  const kb = touch ? Math.round(window.innerHeight * .52) : 0 // phones: the part of the screen a keyboard may cover (kept clear)
   const [tapHint, setTapHint] = useState(null) // phones: 'press and hold to close', after a tap while he's up
   const modeRef = useRef(mode); modeRef.current = mode
   const ansRef = useRef(ans); ansRef.current = ans
@@ -510,7 +510,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null }) {
       window.clearTimeout(t); t = 0; start = null; setHold(null)
     }
     const down = (e) => {
-      if (locked || e.target?.tagName !== 'CANVAS') return
+      if (locked || e.__toss || e.target?.tagName !== 'CANVAS') return
       start = { x: e.clientX, y: e.clientY }; setHold({ ...start, k: Date.now() })
       t = window.setTimeout(() => {
         // he's already up: holding again sends him away
@@ -529,22 +529,16 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null }) {
   }, [touch, locked, close])
   useEffect(() => { if (!tapHint) return undefined; const t = window.setTimeout(() => setTapHint(null), 1800); return () => window.clearTimeout(t) }, [tapHint])
   useEffect(() => { if (mode === 'idle') setTapHint(null) }, [mode])
-  // phones: keep the pill just above the on-screen keyboard
+  // phones: the keyboard slides over the site; nothing moves for it. Nate's pill and answer box simply stay in the
+  // top part of the screen the keyboard never reaches, and if the browser nudges the page anyway, it goes back
   useEffect(() => {
-    const vv = window.visualViewport; if (!touch || !vv) return undefined
-    // only a real keyboard counts: something is being typed into, the page isn't pinch-zoomed, and it covers a
-    // fair bit of the screen (a scaled preview or a browser bar changing size isn't a keyboard)
-    const on = () => {
-      const typing = !!document.activeElement?.matches?.('input,textarea,[contenteditable="true"]')
-      const k = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
-      setKb(typing && Math.abs((vv.scale || 1) - 1) < .02 && k > 120 ? k : 0)
-    }
-    on(); vv.addEventListener('resize', on); vv.addEventListener('scroll', on)
-    const later = () => window.setTimeout(on, 60)
-    window.addEventListener('focusin', later); window.addEventListener('focusout', later)
-    return () => { vv.removeEventListener('resize', on); vv.removeEventListener('scroll', on); window.removeEventListener('focusin', later); window.removeEventListener('focusout', later) }
+    if (!touch) return undefined
+    const back = () => { if (window.scrollY || document.documentElement.scrollTop || document.body.scrollTop) window.scrollTo(0, 0) }
+    const later = () => window.setTimeout(back, 60), vv = window.visualViewport
+    window.addEventListener('focusout', later); window.addEventListener('scroll', back, { passive: true }); vv?.addEventListener('resize', later)
+    return () => { window.removeEventListener('focusout', later); window.removeEventListener('scroll', back); vv?.removeEventListener('resize', later) }
   }, [touch])
-  useEffect(() => { if (mode === 'ask') { const t = window.setTimeout(() => input.current?.focus(), 30); return () => window.clearTimeout(t) } return undefined }, [mode])
+  useEffect(() => { if (mode === 'ask') { const t = window.setTimeout(() => input.current?.focus({ preventScroll: true }), 30); return () => window.clearTimeout(t) } return undefined }, [mode])
 
   // the dot: beside the pointer (phones: at the right edge), or on its way to what he's pointing at
   useEffect(() => {
@@ -554,11 +548,12 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null }) {
       const el = dot.current; if (!el) return
       const W = window.innerWidth, H = window.innerHeight, a = ansRef.current, m = mouse.current, md = modeRef.current
       let x = null, y = null, show = !locked
-      if (md === 'answer' && a?.ring) { x = a.ring.x + a.ring.r * .72; y = a.ring.y - a.ring.r * .72 }
+      if (touch && md !== 'guide' && !(md === 'answer' && a?.ring)) show = false
+      else if (md === 'answer' && a?.ring) { x = a.ring.x + a.ring.r * .72; y = a.ring.y - a.ring.r * .72 }
       else if (md === 'answer' && a?.anchor) { x = a.anchor.x; y = a.anchor.y }
       else if (md === 'guide') { const g = hlRef.current; if (g) { x = g.x + g.w + 4; y = g.y - 4 } else show = false }
       else if (md === 'ask' || md === 'busy' || md === 'bubble' || md === 'hello') show = false
-      else if (touch) { x = W - 22; y = H * .32 }
+      else if (touch) show = false // phones: no dot (press and hold calls him)
       else { x = m.x + 16; y = m.y + 18; show = show && m.seen }
       // (only touch the DOM when something changed: a still dot costs nothing)
       const op = x == null || !show ? '0' : '1'
@@ -609,7 +604,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null }) {
     }
     setAns((a) => ({ ...a, q: v, text: r.reply, error: !!r.error, ring: ring || (r.target ? null : a.ring) }))
     setFollow(''); setFollowBusy(false)
-    window.setTimeout(() => followRef.current?.focus(), 30)
+    window.setTimeout(() => followRef.current?.focus({ preventScroll: true }), 30)
   }
   // HOW-TO STEPS: he highlights one control at a time (an outline round it) with the step beside it. Using the
   // control itself moves on to the next step; so do Next and Back. Done (or N, Esc, a click elsewhere) ends it.
@@ -755,6 +750,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null }) {
     else if (x + w <= c.x - c.r + 2) { tail = 'right'; ty = clampN(c.y - y - 7, 18, h - 30) }
     else if (y >= c.y) { tail = 'up'; tx = clampN(c.x - x - 7, 18, w - 30) }
     else if (y + h <= c.y) { tail = 'down'; tx = clampN(c.x - x - 7, 18, w - 30) }
+    if (touch && !ans.ring) tail = null
     if (tail && Math.hypot(clampN(c.x, x, x + w) - c.x, clampN(c.y, y, y + h) - c.y) > c.r + 60) tail = null // too far for a tail
     setBoxAt({ left: x, top: y, tail, tx, ty })
   }, [mode, ans, touch, tick, kb])
@@ -829,7 +825,6 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null }) {
       </div>
     </motion.div>}</AnimatePresence>
     <span ref={dot} className="nate-dot" aria-hidden="true"/>
-    {touch && mode === 'idle' && !locked && <button className="nate-edge" onClick={open} aria-label="Ask Nate"/>}
     <AnimatePresence>{hold && <motion.svg key={hold.k} className="nate-hold" style={{ left: hold.x - 40, top: hold.y - 40 }} viewBox="0 0 80 80" width="80" height="80" aria-hidden="true"
       initial={{ opacity: 0, scale: .8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: .15 }}>
       <circle cx="40" cy="40" r="26" className="nate-hold-touch"/><circle cx="40" cy="40" r="34" className="nate-hold-track"/>
@@ -2372,7 +2367,7 @@ export default function App() {
         // first pick-up: his opener, then how to play (for this device)
         say(text, { ms: 2600 })
         next = window.setTimeout(() => say(isTouch()
-          ? 'Face the bin by the plant, then swipe up to throw.'
+          ? 'Face the bin by the plant. Press and hold to aim, let go when the arc lands in it.'
           : 'Take it to the bin by the plant. Press and hold to aim, let go when the arc lands in it.', { ms: 7000 }), 2900)
         return
       }
