@@ -1,0 +1,164 @@
+{
+ "laptop": {
+  "about": {
+   "left": 267.97,
+   "top": 74.54,
+   "width": 904.06,
+   "height": 622.92,
+   "radius": 0,
+   "rotated": false
+  },
+  "contact": {
+   "left": 552.95,
+   "top": 62.39,
+   "width": 334.1,
+   "height": 711.14,
+   "radius": 44.45,
+   "rotated": false
+  },
+  "photos": {
+   "left": 326.4,
+   "top": 196.8,
+   "width": 595.2,
+   "height": 403.2,
+   "bodyLeft": 254.82,
+   "bodyRight": 1185.18,
+   "bodyTop": 411.24,
+   "bodyBottom": 411.24,
+   "rotated": false
+  },
+  "projects": {
+   "left": 37.4,
+   "top": 28.0,
+   "width": 1365.2,
+   "height": 772.0,
+   "rotated": false
+  },
+  "music": null,
+  "cert:yantra-2024": {
+   "id": "yantra-2024",
+   "left": 113.74,
+   "top": 183.09,
+   "width": 639.86,
+   "height": 457.31,
+   "frameBottom": 710.14
+  },
+  "cert:devjams-2024": {
+   "id": "devjams-2024",
+   "left": 113.74,
+   "top": 191.79,
+   "width": 639.86,
+   "height": 439.9,
+   "frameBottom": 701.5
+  },
+  "cert:riviera-2026": {
+   "id": "riviera-2026",
+   "left": 151.89,
+   "top": 214.27,
+   "width": 561.35,
+   "height": 394.65,
+   "frameBottom": 718.33
+  },
+  "cert:riviera-2025": {
+   "id": "riviera-2025",
+   "left": 151.89,
+   "top": 213.64,
+   "width": 561.35,
+   "height": 395.9,
+   "frameBottom": 718.95
+  },
+  "cert:gravitas-2024": {
+   "id": "gravitas-2024",
+   "left": 151.89,
+   "top": 238.32,
+   "width": 561.35,
+   "height": 346.54,
+   "frameBottom": 694.53
+  }
+ },
+ "phone": {
+  "about": {
+   "left": 13.65,
+   "top": 175.09,
+   "width": 725.4,
+   "height": 499.82,
+   "radius": 0,
+   "rotated": false
+  },
+  "about-right": {
+   "left": -349.05,
+   "top": 175.09,
+   "width": 725.4,
+   "height": 499.82,
+   "radius": 0,
+   "rotated": false
+  },
+  "contact": {
+   "left": 55.37,
+   "top": 58.72,
+   "width": 279.26,
+   "height": 594.43,
+   "radius": 37.15,
+   "rotated": false
+  },
+  "photos": {
+   "left": 78.0,
+   "top": 116.15,
+   "width": 245.7,
+   "height": 362.7,
+   "bodyLeft": 195.0,
+   "bodyRight": 195.0,
+   "bodyTop": 68.07,
+   "bodyBottom": 650.72,
+   "rotated": true
+  },
+  "projects": {
+   "left": 5.78,
+   "top": 19.38,
+   "width": 378.44,
+   "height": 669.24,
+   "rotated": true
+  },
+  "music": null,
+  "cert:yantra-2024": {
+   "id": "yantra-2024",
+   "left": 51.1,
+   "top": 54.87,
+   "width": 287.81,
+   "height": 205.7,
+   "frameBottom": 293.16
+  },
+  "cert:devjams-2024": {
+   "id": "devjams-2024",
+   "left": 51.1,
+   "top": 54.87,
+   "width": 287.81,
+   "height": 197.87,
+   "frameBottom": 285.35
+  },
+  "cert:riviera-2026": {
+   "id": "riviera-2026",
+   "left": 69.0,
+   "top": 72.37,
+   "width": 251.99,
+   "height": 177.16,
+   "frameBottom": 300.55
+  },
+  "cert:riviera-2025": {
+   "id": "riviera-2025",
+   "left": 69.0,
+   "top": 72.37,
+   "width": 251.99,
+   "height": 177.72,
+   "frameBottom": 301.11
+  },
+  "cert:gravitas-2024": {
+   "id": "gravitas-2024",
+   "left": 69.0,
+   "top": 72.37,
+   "width": 251.99,
+   "height": 155.56,
+   "frameBottom": 279.06
+  }
+ }
+}

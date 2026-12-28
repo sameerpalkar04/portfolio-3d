@@ -1,0 +1,12 @@
+{
+  "name": "Sameer Palkar · Admin",
+  "short_name": "Admin",
+  "start_url": "/admin/",
+  "scope": "/admin/",
+  "display": "standalone",
+  "background_color": "#f4f5f7",
+  "theme_color": "#f4f5f7",
+  "icons": [
+    { "src": "/sp-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -5,12 +5,20 @@ import OfficeScene from './OfficeScene'
 import Loader from './Loader'
 import { viewW, viewH, fracAlong, phoneLandscape, setPortraitLock, isLocked } from './orientation'
 import { ACHIEVEMENTS } from './achievements'
+const AWARD_LIST = ACHIEVEMENTS
 import { DesktopOS, MAC_DOCK } from './MacOS'
 import { RESUME_URL, RESUME_VIEW, RESUME_DOWNLOAD, RESUME_NAME, loadResume } from './resume'
 import { PLACES as NATE_PLACES } from './nate/places'
 import { describeScreen } from './nate/screen'
 import NateTour from './nate/NateTour'
 import { ClassicSite, SwitchLoader } from './Classic'
+import PROFILE from './content/profile.json'
+const SITE_PROFILE = PROFILE
+import { PROJECTS } from './projects'
+import BOOK from './content/book.json'
+import CONTACT_DATA from './content/contacts.json'
+import SONG_DATA from './content/songs.json'
+import PHOTO_DATA from './content/photos.json'
 
 // Songs on the speaker: add your picks here as { title, artist, link? }.
 const songs = []
@@ -38,8 +46,9 @@ function TrafficLights({ onClose }) { return <div className="traffic-lights" ari
 
 
 // Name intro: pops up large in the middle, then settles into the bottom-left corner.
-const CITIES = ['bengaluru', 'gurugram']
-function NameTag({ phase }) {
+const CITIES = PROFILE.cities
+function NameTag({ phase, profile: PROFILE = SITE_PROFILE }) {
+  const CITIES = PROFILE.cities
   // The name is drawn at its big size (so it stays sharp) and scaled down into the corner.
   // A hidden copy at corner size holds the layout. The move to the corner is one eased transform.
   const holderRef = useRef(null), bigRef = useRef(null)
@@ -72,12 +81,12 @@ function NameTag({ phase }) {
       {inCenter && <motion.div key="scrim" className="name-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: .9 } }} transition={{ duration: .6 }}/>}
     </AnimatePresence>
     <div className="name-tag is-corner">
-      <h1 ref={holderRef} className="name-holder" aria-hidden="true">Sameer Palkar</h1>
+      <h1 ref={holderRef} className="name-holder" aria-hidden="true">{PROFILE.name}</h1>
       <motion.h1 ref={bigRef} className="name-big" style={{ fontSize, transformOrigin: '0 0' }}
         initial={geo ? { x: geo.x, y: geo.y, scale: 1, opacity: 0 } : { opacity: 0 }}
         animate={!geo ? { opacity: 0 } : inCenter ? { x: geo.x, y: geo.y, scale: 1, opacity: 1 } : { x: 0, y: 0, scale: geo.k, opacity: 1 }}
-        transition={inCenter ? { opacity: { duration: .6 }, default: { duration: 0 } } : { duration: 1.15, ease: [.65, 0, .35, 1] }}>Sameer Palkar</motion.h1>
-      <motion.p initial={{ opacity: 0, y: 4 }} animate={inCenter ? { opacity: 0, y: 4 } : { opacity: 1, y: 0 }} transition={{ delay: inCenter ? 0 : 1.1, duration: .45 }}>software engineer · <span className="nt-city"><AnimatePresence mode="wait" initial={false}><motion.span key={CITIES[city]} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: .35 }}>{CITIES[city]}</motion.span></AnimatePresence></span></motion.p>
+        transition={inCenter ? { opacity: { duration: .6 }, default: { duration: 0 } } : { duration: 1.15, ease: [.65, 0, .35, 1] }}>{PROFILE.name}</motion.h1>
+      <motion.p initial={{ opacity: 0, y: 4 }} animate={inCenter ? { opacity: 0, y: 4 } : { opacity: 1, y: 0 }} transition={{ delay: inCenter ? 0 : 1.1, duration: .45 }}>{PROFILE.role} · <span className="nt-city"><AnimatePresence mode="wait" initial={false}><motion.span key={CITIES[city]} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: .35 }}>{CITIES[city]}</motion.span></AnimatePresence></span></motion.p>
     </div>
   </>
 }
@@ -241,12 +250,12 @@ const AiIcon = ({ size = 24 }) => <svg className="ai-mark" viewBox="71 65 620 62
 const NateCtx = createContext(null)
 // Where an answer's sources live: skills → the Skills note on the computer, a project → its page,
 // an award → its certificate, anything else → its place in the room.
-const PROJECT_NAMES = { 'geospatial-segmentation': 'Geospatial Segmentation', scriptsync: 'ScriptSync', mindgarden: 'Mindgarden', afterword: 'Afterword' }
+const PROJECT_NAMES = Object.fromEntries(PROJECTS.map((p) => [p.id, p.name || p.title]))
 function nateTarget(cites = []) {
   for (const c of cites || []) {
     const id = c.id || ''
     if (id.startsWith('skills-')) return { place: 'projects', open: { note: 'skills' }, label: 'Skills' }
-    const pm = id.match(/^proj-(.+?)(?:-how|-\d+)?$/)
+    const pm = id.match(/^proj-(.+?)(?:-how|-paper|-\d+)?$/)
     if (pm) { const pid = pm[1] === 'ieee' ? 'geospatial-segmentation' : pm[1]; return PROJECT_NAMES[pid] ? { place: 'projects', open: { project: pid }, label: PROJECT_NAMES[pid] } : { place: 'projects' } }
     if (id.startsWith('award-')) { const cert = id.slice(6); return { place: 'achievements', open: { cert }, label: ACHIEVEMENTS.find((x) => x.id === cert)?.title || 'Achievements' } }
     if (c.place && NATE_PLACES[c.place]) return { place: c.place }
@@ -682,14 +691,15 @@ function ModeChoice({ onPick }) {
 }
 
 // The iPhone on the desk: wakes up to a lock screen whose notifications are the ways to reach me.
-const CONTACTS = [
-  { app: 'Mail', line: 'palkarsameer04@gmail.com', href: 'mailto:palkarsameer04@gmail.com', title: 'Email me', body: 'palkarsameer04@gmail.com', tile: '#1a82fb',
+const CONTACT_LOOK = {
+  Mail: { tile: '#1a82fb',
     icon: <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg> },
-  { app: 'LinkedIn', line: 'Sameer Palkar', href: 'https://www.linkedin.com/in/sameer-palkar-9707b9286/', title: 'Sameer Palkar', body: 'Let’s connect on LinkedIn', tile: '#0a66c2',
+  LinkedIn: { tile: '#0a66c2',
     icon: <svg viewBox="0 0 24 24" width="20" height="20" fill="#fff"><path d="M5.3 8.6h3v10h-3zM6.8 4.3a1.75 1.75 0 1 1 0 3.5 1.75 1.75 0 0 1 0-3.5zM10.2 8.6h2.9V10c.4-.8 1.4-1.6 3-1.6 3.1 0 3.7 2 3.7 4.7v5.5h-3v-4.9c0-1.2 0-2.7-1.6-2.7s-1.9 1.3-1.9 2.6v5h-3.1z"/></svg> },
-  { app: 'GitHub', line: 'sameerpalkar04', href: 'https://github.com/sameerpalkar04', title: 'sameerpalkar04', body: 'See what I’m building on GitHub', tile: '#1b1f24',
+  GitHub: { tile: '#1b1f24',
     icon: <svg viewBox="0 0 24 24" width="22" height="22" fill="#fff"><path d="M12 2.5a9.6 9.6 0 0 0-3 18.7c.5.1.7-.2.7-.5v-1.7c-2.7.6-3.2-1.2-3.2-1.2-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.3-1.1.6-1.3-2.1-.2-4.4-1.1-4.4-4.8 0-1 .4-1.9 1-2.6-.1-.3-.4-1.2.1-2.6 0 0 .8-.3 2.6 1a9 9 0 0 1 4.8 0c1.8-1.3 2.6-1 2.6-1 .5 1.4.2 2.3.1 2.6.6.7 1 1.6 1 2.6 0 3.7-2.3 4.6-4.4 4.8.3.3.7.9.7 1.8v2.6c0 .3.2.6.7.5A9.6 9.6 0 0 0 12 2.5z"/></svg> },
-]
+}
+const CONTACTS = CONTACT_DATA.map((c) => ({ ...c, ...(CONTACT_LOOK[c.app] || { tile: '#3a3a3c', icon: null }) }))
 // Socials Nate mentions (or the visitor asks for) become tappable buttons under his reply.
 const SOCIAL_WORDS = { Mail: /\b(e-?mail|gmail|mail)\b/i, LinkedIn: /linked\s?in/i, GitHub: /git\s?hub/i }
 function socialsFor(reply = '', question = '') {
@@ -718,7 +728,7 @@ function useFabCueBox() {
   return cueBox
 }
 
-function PhoneScreen({ onClose, getRect }) {
+function PhoneScreen({ onClose, getRect, contacts = CONTACTS }) {
   const [now, setNow] = useState(new Date()), [tapped, setTapped] = useState(false)
   const [rect, setRect] = useState(null)
   useEffect(() => { const t = window.setInterval(() => setNow(new Date()), 15000); return () => window.clearInterval(t) }, [])
@@ -749,7 +759,7 @@ function PhoneScreen({ onClose, getRect }) {
         <div className="phone-clock"><span>{date}</span><b>{time}</b></div>
       </motion.div>
       <div className="phone-notes">
-        {CONTACTS.map((c, i) => <motion.a key={c.app} className="phone-note" href={c.href} target={c.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer"
+        {contacts.map((c, i) => <motion.a key={c.app} className="phone-note" href={c.href} target={c.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer"
           initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .55 + i * .12, duration: .45, ease: [.2, .8, .2, 1] }}
           onClick={() => setTapped(true)} whileHover={{ y: -1, transition: { duration: .15 } }} whileTap={{ scale: .98, transition: { duration: .1 } }}>
           <span className="note-icon" style={{ background: c.tile }}>{c.icon}</span>
@@ -777,158 +787,76 @@ const RotateIcon = () => <svg viewBox="0 0 24 24" width="22" height="22" fill="n
 // The open book on the cabinet: once the camera settles over it, the pages about me appear on it.
 // Two spreads (four pages): sketch + intro with an index, then work experience + education.
 // ← → buttons (and arrow keys) turn pages. On an upright phone the book is shown sideways.
-const BOOK_INDEX = [['About me', 2, 0], ['Work experience', 3, 1], ['Education', 4, 1], ['Extracurriculars', 5, 2]]
-const bookSpread = (page, goTo) => page === 0 ? [
-  <section className="book-page left sketch-page" key="l0">
-    <img className="book-sketch" src="/about/sameer-sketch.png?v=3" alt="Pencil sketch of Sameer Palkar" draggable="false"/>
-    <span className="folio">1</span>
-  </section>,
-  <section className="book-page right" key="r0">
+// The book is laid out from content/book.json: the sketch, the intro (with the contents and languages), then
+// each chapter starting on a new page, then "fin". `breaks` says where pages break inside each chapter: an
+// entry with newPage starts a page; BookPages adds more breaks if a page would overflow.
+const NUM_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
+const defaultBreaks = (book = BOOK) => book.chapters.map((c) => c.entries.map((e, i) => i > 0 && !!e.newPage))
+function bookLayout(breaks, book = BOOK) {
+  const pages = [{ kind: 'sketch' }, { kind: 'intro' }]
+  book.chapters.forEach((ch, ci) => {
+    let cur = null
+    ch.entries.forEach((e, i) => { if (!cur || breaks[ci]?.[i]) { cur = { kind: 'chapter', ci, first: !cur, entries: [] }; pages.push(cur) } cur.entries.push(i) })
+    if (!cur) pages.push({ kind: 'chapter', ci, first: true, entries: [] })
+  })
+  if ((pages.length + 1) % 2) pages.push({ kind: 'blank' }) // "fin" always on a right-hand page
+  pages.push({ kind: 'end' })
+  const index = [[book.intro.indexLabel || 'About me', 2, 0], ...book.chapters.map((c, ci) => { const n = pages.findIndex((pg) => pg.kind === 'chapter' && pg.ci === ci && pg.first) + 1; return [c.title, n, (n - 1) >> 1] })]
+  return { pages, index, last: (pages.length >> 1) - 1, book }
+}
+const BookEntry = ({ e, ei, layout }) => <article data-ei={ei} className={layout === 'experience' ? 'edu exp' : layout === 'activities' ? `edu xc${e.logo ? '' : ' xc-more'}` : 'edu'}>
+  {e.logo && <img src={e.logo} alt={e.logoAlt || ''} draggable="false"/>}
+  <div>
+    {e.title && <b>{e.title}</b>}
+    {e.org && <span>{e.org}</span>}
+    {e.role ? <span className="xc-role"><strong>{e.role}</strong>{e.date && <em>{e.date}</em>}</span> : e.date && <span className="edu-meta">{e.date}</span>}
+    {e.degree && <span className="degree">{e.degree}{e.grade && <> <em className="cgpa">{e.grade}</em></>}</span>}
+    {e.chipsLabel && <span className="edu-label">{e.chipsLabel}</span>}
+    {e.chips?.length > 0 && <span className="chips">{e.chips.map((c) => <i key={c}>{c}</i>)}</span>}
+    {e.text && <span>{e.text}</span>}
+    {e.note && <span className="edu-note">{e.note}</span>}
+    {e.points?.length > 0 && <ul className={layout === 'experience' ? 'xc-points exp-points' : 'xc-points'}>{e.points.map((pt) => <li key={pt}>{pt}</li>)}</ul>}
+  </div>
+</article>
+function bookPage(L, n, goTo) {
+  const BOOK = L.book
+  const pg = L.pages[n], side = n % 2 ? 'right' : 'left', key = `${side[0]}${n >> 1}`, folio = <span className="folio">{n + 1}</span>
+  if (!pg) return null
+  if (pg.kind === 'sketch') return <section className={`book-page ${side} sketch-page`} key={key}>
+    <img className="book-sketch" src={BOOK.intro.sketch} alt={BOOK.intro.sketchAlt} draggable="false"/>
+    {folio}
+  </section>
+  if (pg.kind === 'intro') return <section className={`book-page ${side}`} key={key}>
     <small>chapter one</small>
-    <h2>Hi, I’m Sameer.</h2>
-    <p className="lede">I’m a software engineer working across backend development, full‑stack technologies, and artificial intelligence. I build scalable applications, solve complex problems, and explore new technologies to develop efficient and practical solutions for real‑world challenges.</p>
+    <h2>{BOOK.intro.title}</h2>
+    <p className="lede">{BOOK.intro.lede}</p>
     <nav className="book-index" aria-label="Contents">
       <span className="book-index-title">Contents</span>
-      {BOOK_INDEX.map(([label, n, spread]) => <button key={label} onClick={(e) => { e.stopPropagation(); goTo(spread, n) }}><span>{label}</span><i/><b>{n}</b></button>)}
+      {L.index.map(([label, num, spread]) => <button key={label} onClick={(e) => { e.stopPropagation(); goTo(spread, num) }}><span>{label}</span><i/><b>{num}</b></button>)}
     </nav>
-    <div className="book-langs">
+    {BOOK.intro.languages?.length > 0 && <div className="book-langs">
       <span className="book-index-title">Spoken languages</span>
-      <p>{[['English', 'Professional'], ['Hindi', 'Native'], ['Marathi', 'Native']].map(([l, lvl]) => <span key={l}>{l} <em>({lvl})</em></span>)}</p>
-    </div>
-    <span className="folio">2</span>
-  </section>,
-] : page === 1 ? [
-  <section className="book-page left edu-page" key="l1">
-    <small>chapter two</small>
-    <h3>Work experience</h3>
-    <article className="edu exp">
-      <img src="/about/oracle-tile.png" alt="Oracle logo" draggable="false"/>
-      <div>
-        <b>Application Software Engineer 1</b>
-        <span>Oracle Financial Services Software Ltd.</span>
-        <span className="edu-meta">August 2026 – Present</span>
-        <ul className="xc-points exp-points">
-          <li>Working on Oracle’s Accounting Foundation Cloud Service (AFCS).</li>
-          <li>Developing across the Data Integration Hub (DIH) and Sub Ledger Applications (SLA) modules.</li>
-          <li>Implemented API test automation, making API testing faster and more reliable.</li>
-        </ul>
-      </div>
-    </article>
-    <span className="folio">3</span>
-  </section>,
-  <section className="book-page right edu-page" key="r1">
-    <small>chapter three</small>
-    <h3>Education</h3>
-    <article className="edu">
-      <img src="/about/vit-crest.png" alt="Vellore Institute of Technology crest" draggable="false"/>
-      <div>
-        <b>Vellore Institute of Technology, Vellore</b>
-        <span className="edu-meta">September 2022 – August 2026</span>
-        <span className="degree">Bachelor of Technology · Computer Science &amp; Engineering <em className="cgpa">CGPA 9.27</em></span>
-        <span className="edu-label">Relevant coursework</span>
-        <span className="chips">{['Database Management Systems', 'Operating Systems', 'Computer Networks', 'Data Structures & Algorithms', 'Web Programming', 'Artificial Intelligence & Machine Learning'].map((c) => <i key={c}>{c}</i>)}</span>
-      </div>
-    </article>
-    <article className="edu">
-      <img src="/about/amity-crest.png" alt="Amity International School crest" draggable="false"/>
-      <div>
-        <b>Amity International School, Sector 46, Gurugram</b>
-        <span className="edu-meta">March 2011 – August 2022</span>
-        <span>Secondary and Senior Secondary education.</span>
-        <span className="edu-note">Activities and societies: Selected among the top 300 teams across India in the Atal Tinkering Lab (ATL) Marathon 2020.</span>
-      </div>
-    </article>
-    <span className="folio">4</span>
-  </section>,
-] : page === 2 ? [
-  <section className="book-page left edu-page xc-page" key="l2">
-    <small>chapter four</small>
-    <h3>Extracurriculars</h3>
-    <article className="edu xc">
-      <img src="/about/iste-logo.png?v=2" alt="ISTE logo" draggable="false"/>
-      <div>
-        <b>Indian Society for Technical Education</b>
-        <span>ISTE · VIT Chapter, Vellore</span>
-        <span className="xc-role"><strong>Publicity Head</strong><em>April 2024 – March 2025</em></span>
-        <ul className="xc-points">
-          <li>Directed publicity campaigns across platforms, driving 5,000+ student engagements.</li>
-          <li>Led outreach for the Technica hackathon, coordinating a 40+ member team for seamless execution with 2,100+ participants.</li>
-        </ul>
-      </div>
-    </article>
-    <article className="edu xc xc-more">
-      <div>
-        <span className="xc-role"><strong>Core Committee Member</strong><em>February 2023 – April 2024</em></span>
-        <ul className="xc-points">
-          <li>Worked in the design and publicity domain, creating campaign visuals for the chapter&rsquo;s events.</li>
-          <li>Coordinated the planning, execution and marketing of several successful chapter events.</li>
-        </ul>
-      </div>
-    </article>
-    <span className="folio">5</span>
-  </section>,
-  <section className="book-page right edu-page xc-page" key="r2">
-    <article className="edu xc">
-      <img src="/about/riviera-mark.png" alt="Riviera logo" draggable="false"/>
-      <div>
-        <b>Riviera 2026</b>
-        <span className="xc-role"><strong>Organizer, Design &amp; Print</strong><em>February 2026</em></span>
-        <span className="edu-note">The annual international sports and cultural festival of VIT Vellore, with a footfall of 40,000+.</span>
-        <ul className="xc-points">
-          <li>Led the digital design team for VIT&rsquo;s flagship festival of 40,000+ people.</li>
-          <li>Oversaw visual content strategy, promotions and multimedia coordination.</li>
-        </ul>
-      </div>
-    </article>
-    <article className="edu xc">
-      <img src="/about/riviera-mark.png" alt="Riviera logo" draggable="false"/>
-      <div>
-        <b>Riviera 2025</b>
-        <span className="xc-role"><strong>Manager, Design &amp; Media</strong><em>February 2025</em></span>
-        <span className="edu-note">The annual international sports and cultural festival of VIT Vellore, with a footfall of 40,000+.</span>
-        <ul className="xc-points">
-          <li>Designed social media posts, brochures and promotional material for the festival.</li>
-          <li>Kept communication smooth between the design, media and organising teams.</li>
-        </ul>
-      </div>
-    </article>
-    <span className="folio">6</span>
-  </section>,
-] : [
-  <section className="book-page left edu-page xc-page" key="l3">
-    <article className="edu xc">
-      <img src="/about/gravitas-logo.png?v=2" alt="graVITas logo" draggable="false"/>
-      <div>
-        <b>graVITas 2024</b>
-        <span className="xc-role"><strong>Coordinator, Design &amp; Print</strong><em>August – September 2024</em></span>
-        <span className="edu-note">The annual techno-management fest of VIT Vellore.</span>
-        <ul className="xc-points">
-          <li>Designed the social media posts that publicised graVITas&rsquo;24.</li>
-          <li>Helped keep operations running smoothly within the design team.</li>
-        </ul>
-      </div>
-    </article>
-    <article className="edu xc">
-      <img src="/about/riviera-mark.png" alt="Riviera logo" draggable="false"/>
-      <div>
-        <b>Riviera 2024</b>
-        <span className="xc-role"><strong>Volunteer, Design &amp; Media</strong><em>February 2024</em></span>
-        <span className="edu-note">The annual international sports and cultural festival of VIT Vellore, with a footfall of 40,000+.</span>
-        <ul className="xc-points">
-          <li>Designed social media posts and promotional creatives for Aikya, the cultural parade of Riviera.</li>
-          <li>Supported the design and media team in the smooth, on-schedule execution of the parade.</li>
-        </ul>
-      </div>
-    </article>
-    <span className="folio">7</span>
-  </section>,
-  <section className="book-page right edu-page end-page" key="r3">
-    <span className="end-mark">— fin —</span>
-    <span className="end-note">Thanks for reading. Find me on the phone to say hello.</span>
-    <span className="folio">8</span>
-  </section>,
-]
-const BOOK_LAST = 3
+      <p>{BOOK.intro.languages.map(({ name, level }) => <span key={name}>{name} <em>({level})</em></span>)}</p>
+    </div>}
+    {folio}
+  </section>
+  if (pg.kind === 'end') return <section className={`book-page ${side} edu-page end-page`} key={key}>
+    <span className="end-mark">{BOOK.end.mark}</span>
+    <span className="end-note">{BOOK.end.note}</span>
+    {folio}
+  </section>
+  if (pg.kind === 'blank') return <section className={`book-page ${side} edu-page`} key={key}>{folio}</section>
+  const ch = BOOK.chapters[pg.ci]
+  return <section className={`book-page ${side} edu-page${ch.layout === 'activities' ? ' xc-page' : ''}`} key={key} data-ci={pg.ci}>
+    {pg.first && <><small>chapter {NUM_WORDS[pg.ci + 1] || pg.ci + 2}</small><h3>{ch.title}</h3></>}
+    {pg.entries.map((i) => <BookEntry key={i} ei={i} e={ch.entries[i]} layout={ch.layout}/>)}
+    {folio}
+  </section>
+}
+const bookSpreadOf = (L, sp, goTo) => [bookPage(L, sp * 2, goTo), bookPage(L, sp * 2 + 1, goTo)]
+const BOOK_DEFAULT = bookLayout(defaultBreaks())
+const bookSpread = (page, goTo) => bookSpreadOf(BOOK_DEFAULT, page, goTo)
+const BOOK_LAST = BOOK_DEFAULT.last
 // ← → keys, for the "use the arrows" cues
 const ArrowsIcon = () => <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="8.5" height="10" rx="2"/><rect x="13" y="7" width="8.5" height="10" rx="2"/><path d="m7.8 10-2 2 2 2M16.2 10l2 2-2 2"/></svg>
 // laptop: a cue above the bar (like the "Interact with …" ones) until the arrows are first used
@@ -936,10 +864,31 @@ const ArrowCue = ({ title, hint }) => <motion.div className="look-cue cam-cue ar
   <span className="cue-cam"><ArrowsIcon/></span><span className="cue-text"><b>{title}</b><small>{hint}</small></span>
 </motion.div>
 
-const BOOK_PAGES = BOOK_LAST * 2 + 2
-function BookPages({ onClose, getRect, setSide }) {
+function BookPages({ onClose, getRect, setSide, book = BOOK, page = null }) {
   const [rect, setRect] = useState(null)
-  const [idx, setIdx] = useState(0) // the page (0 … 7); the spread is idx >> 1
+  const [idx, setIdx] = useState(0) // the page (0 … pages − 1); the spread is idx >> 1
+  // the layout: the page breaks from the data, plus any more a page needs so nothing runs past its folio
+  const [L, setL] = useState(() => (book === BOOK ? BOOK_DEFAULT : bookLayout(defaultBreaks(book), book)))
+  // the admin's preview: a different book (as it's edited) starts the layout again
+  const firstBook = useRef(book)
+  useEffect(() => { if (book !== firstBook.current) { firstBook.current = book; setL(bookLayout(defaultBreaks(book), book)) } }, [book])
+  const BOOK_PAGES = L.pages.length, BOOK_LAST = L.last
+  const measure = useRef(null), [aspect, setAspect] = useState(null)
+  useEffect(() => { if (rect) setAspect((a) => (a ? a : rect.height / rect.width)) }, [rect])
+  useLayoutEffect(() => {
+    const box = measure.current; if (!box || !aspect) return
+    const breaks = L.breaks || defaultBreaks(L.book)
+    let changed = false
+    box.querySelectorAll('section.book-page[data-ci]').forEach((sec) => {
+      const limit = sec.clientHeight - 1 // only when something would actually be cut off at the bottom of the page
+      const arts = [...sec.querySelectorAll(':scope > article')]
+      const over = arts.findIndex((a, k) => k > 0 && a.offsetTop + a.offsetHeight > limit)
+      if (over > 0) { const ci = +sec.dataset.ci, ei = +arts[over].dataset.ei; if (!breaks[ci][ei]) { breaks[ci] = [...breaks[ci]]; breaks[ci][ei] = true; changed = true } }
+    })
+    if (changed) setL({ ...bookLayout(breaks, L.book), breaks })
+  }, [L, aspect])
+  useEffect(() => { setIdx((i) => Math.min(i, L.pages.length - 1)) }, [L])
+  useEffect(() => { if (page != null) setIdx(Math.max(0, Math.min(page, L.pages.length - 1))) }, [page, L])
   const [flip, setFlip] = useState(null) // a page turning over: { from (spread), dir, key }
   const touch = isTouch()
   // upright phone: one page at a time (the camera pans across the real book); laptop: the whole spread
@@ -989,7 +938,7 @@ function BookPages({ onClose, getRect, setSide }) {
   }
   // the page turning over: forward, the old right page swings over to become the new left one; back, the reverse
   const leaf = flip && (() => {
-    const old = bookSpread(flip.from, goTo), now = bookSpread(spread, goTo)
+    const old = bookSpreadOf(L, flip.from, goTo), now = bookSpreadOf(L, spread, goTo)
     const fwd = flip.dir > 0
     return <motion.div key={flip.key} className={`book-leaf ${fwd ? 'fwd' : 'back'}`} initial={{ rotateY: 0 }} animate={{ rotateY: fwd ? -180 : 180 }}
       transition={{ duration: .8, ease: [.4, .1, .25, 1] }} onAnimationComplete={() => setFlip((f) => (f && f.key === flip.key ? null : f))}>
@@ -998,8 +947,8 @@ function BookPages({ onClose, getRect, setSide }) {
     </motion.div>
   })()
   // under a turning page, the half it's leaving still shows the old spread until it has gone over
-  const base = bookSpread(spread, goTo)
-  const under = flip ? (() => { const old = bookSpread(flip.from, goTo); return flip.dir > 0 ? [old[0], base[1]] : [base[0], old[1]] })() : base
+  const base = bookSpreadOf(L, spread, goTo)
+  const under = flip ? (() => { const old = bookSpreadOf(L, flip.from, goTo); return flip.dir > 0 ? [old[0], base[1]] : [base[0], old[1]] })() : base
   return <motion.div className="phone-overlay" onClick={backdropClose(onClose)} exit={{ opacity: 0 }} transition={{ duration: .2 }}>
     <AnimatePresence>{!solo && rect && hint && <ArrowCue key="arrows" title="Use the arrows to turn the pages" hint="Click ← → or press the arrow keys"/>}</AnimatePresence>
     <AnimatePresence>{solo && rect && hint && <motion.div key="book-cue" className="look-cue cam-cue is-touch book-cue" onClick={stop} {...pop(.3)}>
@@ -1012,6 +961,8 @@ function BookPages({ onClose, getRect, setSide }) {
       <div className="book-spread">{under}</div>
       {leaf}
     </motion.div>}
+    {aspect && <div ref={measure} className="book-measure" aria-hidden="true">{Array.from({ length: BOOK_LAST + 1 }, (_, sp) =>
+      <div key={sp} className="book-live" style={{ position: 'fixed', left: -100000, top: 0, width: 1000, height: 1000 * aspect, visibility: 'hidden', pointerEvents: 'none' }}><div className="book-spread">{bookSpreadOf(L, sp, () => {})}</div></div>)}</div>}
     {rect && navBtn(-1)}{rect && navBtn(1)}
     {solo && rect && <div className="book-pageno" onClick={stop}>Page {idx + 1} of {BOOK_PAGES}</div>}
   </motion.div>
@@ -1366,7 +1317,7 @@ const SwipeIcon = () => <svg viewBox="0 0 24 24" width="22" height="22" fill="no
 
 // Achievements: the camera faces the framed certificates above the iMac. Click (or tap) a certificate to
 // see it up close with its description; Next pans out to the wall and in to the next one.
-function AchievementsView({ certId, getRect, onNext, onPrev, onBack }) {
+function AchievementsView({ certId, getRect, onNext, onPrev, onBack, awards: ACHIEVEMENTS = AWARD_LIST }) {
   const winRef = useRef(true)
   const phone = isTouch() // phones: the wall is shown sideways; a certificate opens upright with its details below
   const [rect, setRect] = useState(null)
@@ -1518,16 +1469,8 @@ function AchievementsView({ certId, getRect, onNext, onPrev, onBack }) {
 
 // The speaker: the camera glides to it, its top lights up, and a card lists songs I keep on repeat.
 const art = (id) => `https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02${id}`
-const SONGS = [
-  { title: 'Reflections', by: 'The Neighbourhood', id: '2xql0pid3EUwW38AsywxhV', art: art('9b6ac98a52f62d5cb473da40') },
-  { title: 'What Makes You Beautiful', by: 'One Direction', id: '4cluDES4hQEUhmXj6TXkSo', art: art('4a5584795dc73860653a9a3e') },
-  { title: 'Counting Stars', by: 'OneRepublic', id: '2tpWsVSb9UEmDRxAl1zhX1', art: art('9e2f95ae77cf436017ada9cb') },
-  { title: 'Beautiful Now', by: 'Zedd, Jon Bellion', id: '6t9gboVdKdqsWcKnmN0Ku4', art: art('09de7ca54cd7e9a6a3210013') },
-  { title: 'Zehnaseeb', by: 'Vishal-Shekhar, Chinmayi, Shekhar Ravjiani', id: '3xF15SqY32Mno3UUMBirhU', art: art('2025db071cd9dd7e8023e01e') },
-  { title: 'Tum Hi Ho Bandhu', by: 'Neeraj Shridhar, Kavita Seth', id: '7H3mfOvtPNA8YDF3EdKy0L', art: art('ad204486839062991becfbc9') },
-  { title: 'Bin Tere', by: 'Vishal-Shekhar, Shafqat Amanat Ali, Sunidhi Chauhan', id: '3bZPdEskcnMdepwCaDSJRl', art: art('1992dd7b33baf5887ea4a1ec') },
-  { title: 'The Disco Song', by: 'Vishal-Shekhar, Benny Dayal, Sunidhi Chauhan', id: '3UaP2PQwhA31keZXt7oPLA', art: art('ad40f4e70b2f2a2a6052d49d') },
-]
+const SONGS = SONG_DATA // content/songs.json (at most 8)
+const SONG_LIST = SONGS
 const PlayIcon = () => <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
 const PauseIcon = () => <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
 const NextIcon = () => <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M5 6.2v11.6a1 1 0 0 0 1.55.83L15 13v4.8a1 1 0 0 0 2 0V6.2a1 1 0 0 0-2 0V11L6.55 5.37A1 1 0 0 0 5 6.2z"/></svg>
@@ -1551,7 +1494,7 @@ const Eq = () => <span className="eq" aria-hidden="true"><i/><i/><i/></span>
 
 // The speaker: the camera glides to it and a card lists songs I keep on repeat. Each one plays its
 // 30-second preview right here (api/preview.js); the speaker's top pulses with it and the room dims a little.
-function MusicPanel({ onClose, onMusic }) {
+function MusicPanel({ onClose, onMusic, songs: SONGS = SONG_LIST }) {
   const audio = useRef(null), ctx = useRef(null), an = useRef(null), card = useRef(null)
   const [cur, setCur] = useState(0)
   const [playing, setPlaying] = useState(false)
@@ -1756,33 +1699,19 @@ function ResumeView({ onClose, getRect, setInsets }) {
   </motion.div>
 }
 
-// Photos dropped into src/photos show up on the camera's screen, in name order.
-const PHOTOS = Object.entries(import.meta.glob('./photos/*.{jpg,jpeg,png,webp,JPG,JPEG,PNG}', { eager: true, query: '?url', import: 'default' })).sort(([a], [b]) => a.localeCompare(b)).map(([, url]) => url)
-// Captions, keyed by the file name (without the number): [caption, group, where to centre the crop, mirror it?]. Grouped as travel, convocation, Oracle, college.
-const PHOTO_CAPTIONS = {
-  'travel-balloon': ['A hot air balloon drifting over the hills', 'Travel · May 2024', '50% 60%', true],
-  'travel-peaks': ['Last light on the snow peaks', 'Travel · June 2024', '50% 38%'],
-  'travel-beach-sunset': ['A sky on fire over an empty beach', 'Travel · June 2025', '50% 48%'],
-  'travel-beach-footprints': ['Footprints all the way to the cliffs', 'Travel · December 2025', '50% 55%'],
-  'convocation-degree': ['Degree in hand: B.Tech, done', 'Convocation · August 2026', '50% 30%'],
-  'convocation-stage': ['On stage at VIT’s 41st Annual Convocation', 'Convocation · August 2026'],
-  'oracle-office': ['First days at Oracle', 'Oracle · August 2026', '50% 48%'],
-  'oracle-volunteering': ['Painting walls with Oracle Volunteering', 'Oracle · September 2026'],
-  'college-kurtas': ['Kurta day with the gang', 'College · January 2023', '50% 38%'],
-  'college-outreach': ['Volunteering at a school for special kids', 'College · September 2023'],
-  'college-friends': ['gitblameher: my DevJams and Yantra hack team', 'College · September 2024'],
-  'college-team': ['ISTE board of 2024–25', 'College · March 2025'],
-  'college-crew': ['The college crew', 'College · October 2025'],
-  'college-riviera': ['With Ritviz at Riviera 2026', 'College · March 2026', '50% 47%'],
-  'college-award': ['Riviera 2026 OC thanksgiving', 'College · March 2026'],
-  'college-farewell': ['Farewell, Class of 2026', 'College · 2026'],
-}
-const PHOTO_INFO = Object.keys(import.meta.glob('./photos/*.{jpg,jpeg,png,webp,JPG,JPEG,PNG}')).sort((a, b) => a.localeCompare(b)).map((f) => PHOTO_CAPTIONS[f.replace(/^.*\/\d+-|\.\w+$/g, '')] || null)
+// The photo files live in src/photos; content/photos.json says which ones show, in what order, with their captions.
+const PHOTO_URLS = Object.fromEntries(Object.entries(import.meta.glob('./photos/*.{jpg,jpeg,png,webp,JPG,JPEG,PNG}', { eager: true, query: '?url', import: 'default' })).map(([f, url]) => [f.replace(/^.*\//, ''), url]))
+const PHOTO_LIST = PHOTO_DATA.filter((p) => PHOTO_URLS[p.file])
+const PHOTOS = PHOTO_LIST.map((p) => PHOTO_URLS[p.file])
+const PHOTO_SRCS = PHOTOS
+const PHOTO_INFO = PHOTO_LIST.map((p) => (p.caption ? [p.caption, p.when || '', p.focus, p.mirror] : null))
+const PHOTO_CAPS = PHOTO_INFO
 
 // The camera, picked up: photos appear on its rear screen, with buttons to step through them.
-function CameraView({ onClose, getRect }) {
+function CameraView({ onClose, getRect, photos: PHOTOS = PHOTO_SRCS, info: PHOTO_INFO = PHOTO_CAPS, start = 0 }) {
   const [rect, setRect] = useState(null)
-  const [i, setI] = useState(0)
+  const [i, setI] = useState(start)
+  useEffect(() => { setI(start) }, [start])
   useEffect(() => {
     let raf = 0
     const tick = () => { const r = getRect(); setRect((p) => (!r ? null : p && Math.abs(p.left - r.left) + Math.abs(p.top - r.top) + Math.abs(p.width - r.width) < 1 ? p : r)); raf = requestAnimationFrame(tick) }
@@ -2104,3 +2033,6 @@ export default function App() {
     <AnimatePresence>{switching && <SwitchLoader key="switch" to={switching} onCover={swapView} onDone={switchDone}/>}</AnimatePresence>
   </main></NateCtx.Provider>
 }
+
+// for the admin app's live preview (the same views, shown with the draft content)
+export { BookPages, PhoneScreen, CameraView, MusicPanel, AchievementsView, NameTag, bookLayout, defaultBreaks, CONTACT_LOOK, ComputerView }

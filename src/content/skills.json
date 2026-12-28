@@ -1,0 +1,71 @@
+{
+  "groups": [
+    {
+      "name": "Languages",
+      "skills": [
+        "Java",
+        "Python",
+        "C++",
+        "C",
+        "JavaScript",
+        "TypeScript",
+        "SQL",
+        "PL/SQL"
+      ]
+    },
+    {
+      "name": "Backend Development",
+      "skills": [
+        "Spring Boot",
+        "Node.js",
+        "Express.js",
+        "FastAPI"
+      ]
+    },
+    {
+      "name": "Frontend Development",
+      "skills": [
+        "React.js",
+        "Next.js",
+        "Tailwind CSS"
+      ]
+    },
+    {
+      "name": "Databases",
+      "skills": [
+        "PostgreSQL",
+        "MySQL",
+        "MongoDB",
+        "Oracle SQL"
+      ]
+    },
+    {
+      "name": "AI / Machine Learning",
+      "skills": [
+        "PyTorch",
+        "TensorFlow",
+        "OpenCV"
+      ]
+    },
+    {
+      "name": "Cloud & DevOps",
+      "skills": [
+        "Git",
+        "Docker",
+        "Kubernetes",
+        "Oracle Cloud Infrastructure (OCI)"
+      ]
+    },
+    {
+      "name": "Design & Creative Tools",
+      "skills": [
+        "Figma",
+        "SketchUp",
+        "DaVinci Resolve",
+        "Canva",
+        "Premiere Pro"
+      ]
+    }
+  ],
+  "icons": {}
+}

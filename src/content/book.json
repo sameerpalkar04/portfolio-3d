@@ -1,0 +1,109 @@
+{
+  "intro": {
+    "sketch": "/about/sameer-sketch.png?v=3",
+    "sketchAlt": "Pencil sketch of Sameer Palkar",
+    "title": "Hi, I’m Sameer.",
+    "lede": "I’m a software engineer working across backend development, full‑stack technologies, and artificial intelligence. I build scalable applications, solve complex problems, and explore new technologies to develop efficient and practical solutions for real‑world challenges.",
+    "indexLabel": "About me",
+    "languages": [
+      { "name": "English", "level": "Professional" },
+      { "name": "Hindi", "level": "Native" },
+      { "name": "Marathi", "level": "Native" }
+    ]
+  },
+  "chapters": [
+    {
+      "id": "experience", "title": "Work experience", "layout": "experience", "classic": "Work experience",
+      "entries": [
+        {
+          "logo": "/about/oracle-tile.png", "logoAlt": "Oracle logo",
+          "title": "Application Software Engineer 1", "org": "Oracle Financial Services Software Ltd.", "date": "August 2026 – Present",
+          "points": [
+            "Working on Oracle’s Accounting Foundation Cloud Service (AFCS).",
+            "Developing across the Data Integration Hub (DIH) and Sub Ledger Applications (SLA) modules.",
+            "Implemented API test automation, making API testing faster and more reliable."
+          ],
+          "onClassic": true
+        }
+      ]
+    },
+    {
+      "id": "education", "title": "Education", "layout": "education",
+      "entries": [
+        {
+          "logo": "/about/vit-crest.png", "logoAlt": "Vellore Institute of Technology crest",
+          "title": "Vellore Institute of Technology, Vellore", "date": "September 2022 – August 2026",
+          "degree": "Bachelor of Technology · Computer Science & Engineering", "grade": "CGPA 9.27",
+          "chipsLabel": "Relevant coursework",
+          "chips": ["Database Management Systems", "Operating Systems", "Computer Networks", "Data Structures & Algorithms", "Web Programming", "Artificial Intelligence & Machine Learning"]
+        },
+        {
+          "logo": "/about/amity-crest.png", "logoAlt": "Amity International School crest",
+          "title": "Amity International School, Sector 46, Gurugram", "date": "March 2011 – August 2022",
+          "text": "Secondary and Senior Secondary education.",
+          "note": "Activities and societies: Selected among the top 300 teams across India in the Atal Tinkering Lab (ATL) Marathon 2020."
+        }
+      ]
+    },
+    {
+      "id": "extracurriculars", "title": "Extracurriculars", "layout": "activities", "classic": "Extracurriculars",
+      "entries": [
+        {
+          "logo": "/about/iste-logo.png?v=2", "logoAlt": "ISTE logo",
+          "title": "Indian Society for Technical Education", "org": "ISTE · VIT Chapter, Vellore",
+          "role": "Publicity Head", "date": "April 2024 – March 2025",
+          "points": [
+            "Directed publicity campaigns across platforms, driving 5,000+ student engagements.",
+            "Led outreach for the Technica hackathon, coordinating a 40+ member team for seamless execution with 2,100+ participants."
+          ],
+          "onClassic": true, "classicOrder": 2
+        },
+        {
+          "role": "Core Committee Member", "date": "February 2023 – April 2024",
+          "points": [
+            "Worked in the design and publicity domain, creating campaign visuals for the chapter’s events.",
+            "Coordinated the planning, execution and marketing of several successful chapter events."
+          ]
+        },
+        {
+          "logo": "/about/riviera-mark.png", "logoAlt": "Riviera logo", "newPage": true,
+          "title": "Riviera 2026", "role": "Organizer, Design & Print", "date": "February 2026",
+          "note": "The annual international sports and cultural festival of VIT Vellore, with a footfall of 40,000+.",
+          "points": [
+            "Led the digital design team for VIT’s flagship festival of 40,000+ people.",
+            "Oversaw visual content strategy, promotions and multimedia coordination."
+          ],
+          "onClassic": true, "classicOrder": 1, "classicOrg": "Riviera 2026 · VIT Vellore"
+        },
+        {
+          "logo": "/about/riviera-mark.png", "logoAlt": "Riviera logo",
+          "title": "Riviera 2025", "role": "Manager, Design & Media", "date": "February 2025",
+          "note": "The annual international sports and cultural festival of VIT Vellore, with a footfall of 40,000+.",
+          "points": [
+            "Designed social media posts, brochures and promotional material for the festival.",
+            "Kept communication smooth between the design, media and organising teams."
+          ]
+        },
+        {
+          "logo": "/about/gravitas-logo.png?v=2", "logoAlt": "graVITas logo", "newPage": true,
+          "title": "graVITas 2024", "role": "Coordinator, Design & Print", "date": "August – September 2024",
+          "note": "The annual techno-management fest of VIT Vellore.",
+          "points": [
+            "Designed the social media posts that publicised graVITas’24.",
+            "Helped keep operations running smoothly within the design team."
+          ]
+        },
+        {
+          "logo": "/about/riviera-mark.png", "logoAlt": "Riviera logo",
+          "title": "Riviera 2024", "role": "Volunteer, Design & Media", "date": "February 2024",
+          "note": "The annual international sports and cultural festival of VIT Vellore, with a footfall of 40,000+.",
+          "points": [
+            "Designed social media posts and promotional creatives for Aikya, the cultural parade of Riviera.",
+            "Supported the design and media team in the smooth, on-schedule execution of the parade."
+          ]
+        }
+      ]
+    }
+  ],
+  "end": { "mark": "— fin —", "note": "Thanks for reading. Find me on the phone to say hello." }
+}

@@ -69,4 +69,8 @@ function AfterVisual() {
 }
 
 export const PROJECT_VISUALS = { 'geospatial-segmentation': GeoVisual, scriptsync: ScriptVisual, mindgarden: MindVisual, afterword: AfterVisual }
-export function ProjectVisual({ id }) { const V = PROJECT_VISUALS[id]; return V ? <V/> : null }
+// projects added from the admin app: a simple code-brackets mark in the card's ink colour
+const Fallback = () => <svg viewBox="0 0 120 90" width="100%" height="100%" aria-hidden="true" style={{ color: 'var(--pi, rgba(255,255,255,.85))' }}>
+  <path d="M46 28 28 45l18 17M74 28l18 17-18 17M64 22 56 68" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" opacity=".85"/>
+</svg>
+export function ProjectVisual({ id }) { const V = PROJECT_VISUALS[id]; return V ? <V/> : <Fallback/> }

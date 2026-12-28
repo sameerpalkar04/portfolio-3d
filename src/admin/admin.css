@@ -1,0 +1,382 @@
+/* The admin app: an iPhone-style settings look (grouped lists on grey), in the site's orange. */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@800&family=JetBrains+Mono:wght@500;600&display=swap');
+/* the site's phone UI: DM Sans, white panels with a #dcdee2 hairline and 14px corners, grey icon tiles, dark ink when active */
+:root{--bg:#f4f5f7;--card:#fff;--ink:#1d1f22;--sub:#8a8f96;--sub2:#6b7078;--line:#dcdee2;--soft:#f1f2f4;--acc:#1d1f22;--green:#1d1f22;--red:#d93025;--orange:#e2673f;--r:14px;
+  --safe-b:env(safe-area-inset-bottom);--safe-t:env(safe-area-inset-top);color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.45 'DM Sans',system-ui,-apple-system,sans-serif;-webkit-text-size-adjust:100%}
+::selection{background:#1d1f2222}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+a{color:var(--acc);text-decoration:none}
+.adm{min-height:100dvh;display:flex;flex-direction:column}
+.adm-main{flex:1;padding-bottom:calc(96px + var(--safe-b))}
+.adm-page{max-width:680px;margin:0 auto;padding:calc(8px + var(--safe-t)) 16px 24px}
+.adm-splash{min-height:100dvh;display:grid;place-items:center}
+.adm-logo{display:block;width:60px;height:60px;border-radius:14px}
+
+/* header: back button on top, large title under it */
+.adm-head{position:relative;padding:8px 0 10px;min-height:52px}
+.adm-head.has-back{padding-top:40px}
+.adm-head h1{margin:0;font:700 28px/1.15 'DM Sans',system-ui,sans-serif;letter-spacing:-.02em;overflow-wrap:anywhere}
+.adm-back{position:absolute;left:-6px;top:4px;display:flex;align-items:center;gap:2px;color:var(--ink);font-size:15px;font-weight:500;padding:4px 8px 4px 0}
+.adm-head-right{position:absolute;right:0;top:8px}
+.adm-link{color:var(--ink);font-weight:500;font-size:15px;display:inline-flex;align-items:center;gap:4px;padding:6px 0}
+.adm-link.add{margin-top:4px}
+
+/* grouped lists */
+.adm-group{list-style:none;margin:8px 0 16px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 1px 2px rgba(0,0,0,.06);display:flex;flex-direction:column;gap:2px}
+
+.adm-row{width:100%;display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:7px;text-align:left;min-height:54px}
+.adm-row:active{background:var(--soft)}
+.adm-row > svg{color:var(--sub);opacity:.5;flex:none}
+.adm-row.framed{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin:4px 0 14px;padding:12px 14px}
+.adm-row-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.adm-row-text b{font-weight:500;font-size:14.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adm-row-text small{color:var(--sub);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adm-ico{flex:none;width:36px;height:36px;border-radius:9px;background:var(--soft);color:var(--ink);display:grid;place-items:center}
+.adm-ico svg{width:19px;height:19px}
+.adm-count{color:var(--sub);font-size:13px;flex:none}
+.adm-dot{width:8px;height:8px;border-radius:50%;background:var(--orange);flex:none}
+.adm-thumb{flex:none;width:44px;height:44px;border-radius:8px;background:var(--soft);overflow:hidden;display:grid;place-items:center;color:var(--sub)}
+.adm-thumb img{width:100%;height:100%;object-fit:cover}
+.adm-swatch{flex:none;width:30px;height:30px;border-radius:8px}
+.adm-order{display:flex;gap:2px;flex:none}
+.adm-order > span{display:grid;place-items:center;width:36px;height:36px;border-radius:8px;background:var(--soft);color:var(--ink)}
+.adm-empty-row{padding:16px;color:var(--sub);text-align:center}
+.adm-li-text{padding:9px 10px;font-size:14px}
+.adm-note,.adm-foot,.adm-help{color:var(--sub);font-size:13px;margin:4px 4px 10px}
+.adm-foot{text-align:center;margin-top:18px}
+.adm-empty{padding:40px 8px;text-align:center;color:var(--sub)}
+
+/* forms */
+.adm-fields{display:flex;flex-direction:column;gap:14px;margin:6px 0 18px}
+.adm-fieldset{border:1px solid var(--line);margin:6px 0 0;padding:14px;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.06);border-radius:var(--r);display:flex;flex-direction:column;gap:12px}
+.adm-legend{float:left;width:100%;padding:0;margin:0 0 2px;font:700 17px 'DM Sans',system-ui,sans-serif;letter-spacing:-.01em;color:var(--ink)}
+.adm-fieldset .adm-fields{margin:0}
+.adm-field{display:flex;flex-direction:column;gap:6px}
+.adm-field.row{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px}
+.adm-fieldset .adm-field.row{padding:0;background:none}
+.adm-label{font:600 13px 'DM Sans',system-ui,sans-serif;color:var(--sub2);padding:0 4px;display:flex;flex-direction:column;gap:1px}
+.adm-field.row .adm-label{font:500 14.5px 'DM Sans',system-ui,sans-serif;color:var(--ink);padding:0}
+.adm-label small{font:400 12px 'DM Sans',system-ui,sans-serif;color:var(--sub)}
+.adm-input{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;outline:none;resize:none;-webkit-appearance:none;appearance:none}
+.adm-input:focus{border-color:var(--ink);box-shadow:0 0 0 3px rgba(29,31,34,.08)}
+.adm-input.mono{font:400 14px/1.55 'DM Sans',system-ui,sans-serif}
+select.adm-input{background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%),linear-gradient(135deg,var(--sub) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:32px}
+.adm-switch{position:relative;flex:none;width:51px;height:31px}
+.adm-switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
+.adm-switch i{position:absolute;inset:0;border-radius:16px;background:var(--line);transition:background .2s}
+.adm-switch i::after{content:'';position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .2s}
+.adm-switch input:checked + i{background:var(--green)}.adm-switch input:checked + i::after{transform:translateX(20px)}
+.adm-color{display:flex;align-items:center;gap:8px}.adm-color input{width:36px;height:30px;border:0;padding:0;background:none}.adm-color code{font-size:13px;color:var(--sub)}
+.adm-list{display:flex;flex-direction:column;gap:8px}
+.adm-list-row{display:flex;gap:6px;align-items:flex-start}
+.adm-list-tools{display:flex;flex-direction:column;gap:2px;flex:none}
+.adm-list-tools button,.adm-icon-btn{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;color:var(--sub)}
+.adm-list-tools button:active,.adm-icon-btn:active{background:var(--soft)}
+.adm-pair{display:grid;grid-template-columns:1fr 1.4fr 32px;gap:6px;align-items:start}
+.adm-pair.long{grid-template-columns:1fr 32px}.adm-pair.long > :nth-child(2){grid-column:1}.adm-pair.long > :nth-child(3){grid-row:1;grid-column:2}
+.adm-chips{display:flex;flex-wrap:wrap;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.adm-chip{display:inline-flex;align-items:center;gap:6px;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:4px 4px 4px 11px;font-size:14px}
+.adm-chip i{width:16px;height:16px;display:inline-grid}
+.adm-chip button{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;color:var(--sub)}
+.adm-chip-in{flex:1;min-width:110px;border:0;outline:0;font:inherit;font-size:16px;padding:5px 4px;background:none;color:var(--ink)}
+.adm-image{display:flex;align-items:flex-end;gap:12px}
+.adm-image-box{position:relative;width:150px;height:110px;border-radius:12px;background:var(--card);border:1px dashed var(--sub);overflow:hidden;display:grid;place-items:center;color:var(--sub)}
+.adm-image-box img{width:100%;height:100%;object-fit:contain;padding:4px}
+.adm-image-box span{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px}.adm-image-box b{font-weight:500}
+.adm-image-box .adm-spin{position:absolute}
+.adm-file{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 12px}
+.adm-file-name{flex:1;min-width:0;font-size:14px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-frames{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.adm-frame{color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:64px;border-radius:10px;background:var(--card);border:1.5px solid var(--line)}
+.adm-frame b{font-size:18px}.adm-frame small{font-size:12px;color:var(--sub)}
+.adm-frame.on{border-color:var(--ink);background:var(--soft)}.adm-frame.on small{color:var(--ink)}
+.adm-frames .adm-help{grid-column:1/-1;margin:0 4px}
+
+/* buttons */
+.adm-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;border-radius:12px;background:var(--card);border:1px solid var(--line);font:600 14px 'DM Sans',system-ui,sans-serif;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.adm-btn.primary{background:#1d1f22;border-color:#1d1f22;color:#fff}
+.adm-btn.primary:active{opacity:.85}
+.adm-btn.wide{width:100%;margin:6px 0}
+.adm-btn.add{justify-content:flex-start;padding:0 14px}
+.adm-btn.danger{color:var(--red)}
+.adm-btn.ghost{background:none;border-color:transparent;box-shadow:none;color:var(--red)}
+.adm-btn.small{min-height:36px;padding:0 12px;font-size:15px;border-radius:9px}
+.adm-file .adm-btn.small{background:var(--soft)}
+.adm-err{color:var(--red);font-size:14px;margin:6px 4px}
+.adm-warn{background:var(--soft);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;margin:0 0 12px;color:var(--red);font-size:14px}.adm-warn p{margin:3px 0}
+.adm-spin{width:22px;height:22px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--ink);animation:adm-spin .8s linear infinite;display:inline-block}
+@keyframes adm-spin{to{transform:rotate(360deg)}}
+
+/* bottom tabs */
+/* the bottom bar: floating, like the site's phone bar (white, rounded, the active tab a dark pill) */
+.adm-tabs{position:fixed;left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + var(--safe-b));max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(2,1fr);gap:2px;padding:4px;
+  background:#fff;border:1px solid #dcdee2;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 4px 12px rgba(0,0,0,.16);z-index:10}
+.adm-tabs button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:56px;border-radius:10px;font:500 11.5px 'DM Sans',system-ui,sans-serif;color:#1d1f22;transition:background .15s}
+.adm-tabs button svg{width:20px;height:20px}
+.adm-tabs button.on{background:#1d1f22;color:#fff}
+.adm-badge{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--orange);color:#fff;font:600 12px/18px 'DM Sans',system-ui,sans-serif;font-style:normal}
+.adm-toast{position:fixed;left:50%;bottom:calc(92px + var(--safe-b));transform:translateX(-50%);background:#1d1f22;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;max-width:calc(100vw - 32px);text-align:center}
+
+/* sign in: the room behind (the site's opening view), a card like the cues in the middle, the name tag in the corner */
+.adm-login{position:relative;min-height:100dvh;display:grid;place-items:center;padding:24px 16px calc(96px + var(--safe-b))}
+.adm-login-bg{position:fixed;inset:0;z-index:0;background:linear-gradient(180deg,rgba(12,22,31,.08),transparent 24%,transparent 70%,rgba(14,20,26,.28)),url(/admin/room.jpg) 50% 50%/cover no-repeat #d8cdb8}
+.adm-login-card{position:relative;z-index:1;width:min(400px,100%);background:#fff;color:#1d1f22;border:1px solid #dcdee2;border-radius:14px;box-shadow:0 2px 6px rgba(0,0,0,.08),0 18px 40px rgba(0,0,0,.18);padding:22px 20px 20px;display:flex;flex-direction:column;gap:12px}
+.adm-cue-ico{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;border:1px solid #dcdee2;color:#1d1f22;align-self:center}
+.adm-login-card h1{margin:2px 0 0;text-align:center;font:600 17px 'DM Sans',system-ui,sans-serif;letter-spacing:-.01em}
+.adm-login-lede{margin:-6px 0 6px;text-align:center;color:#6b7078;font-size:13.5px}
+.adm-login-card .adm-label{font-size:13px;font-weight:600;padding:0}
+.adm-nametag{position:fixed;z-index:1;left:calc(28px + env(safe-area-inset-left));bottom:calc(26px + var(--safe-b));color:#fff;pointer-events:none;display:flex;flex-direction:column;gap:8px}
+.adm-nametag b{font:800 26px/1 Manrope,'DM Sans',sans-serif;letter-spacing:-.02em;text-shadow:0 1px 2px rgba(0,0,0,.35),0 4px 18px rgba(0,0,0,.35)}
+.adm-nametag span{font:600 12px 'JetBrains Mono',monospace;letter-spacing:.06em;text-transform:lowercase;text-shadow:0 1px 2px rgba(0,0,0,.55),0 0 10px rgba(0,0,0,.35)}
+@media (max-width:720px){.adm-nametag{left:calc(16px + env(safe-area-inset-left));bottom:calc(20px + var(--safe-b))}.adm-nametag b{font-size:20px}.adm-nametag span{font-size:10px}}
+.adm-check{display:inline-flex;align-items:center;gap:10px;font-size:14.5px;color:var(--ink);cursor:pointer;width:max-content}
+.adm-check input{position:absolute;opacity:0;width:0;height:0}
+.adm-check i{width:20px;height:20px;border-radius:6px;border:1.5px solid #b9bdc3;background:#fff;display:grid;place-items:center;transition:background .15s,border-color .15s}
+.adm-check input:checked + i{background:#1d1f22;border-color:#1d1f22}
+.adm-check input:checked + i::after{content:'';width:9px;height:5px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.adm-check input:focus-visible + i{box-shadow:0 0 0 3px rgba(29,31,34,.12)}
+.adm-login-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+.adm-login-btns .adm-btn{min-height:44px;font-size:13.5px}
+/* sheet (add a song) */
+.adm-sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.adm-sheet{width:100%;max-width:520px;background:var(--bg);border-radius:16px 16px 0 0;position:relative;z-index:21;padding:20px 16px calc(16px + var(--safe-b));display:flex;flex-direction:column;gap:10px}
+.adm-sheet h2{margin:0;font:700 19px 'DM Sans',system-ui,sans-serif}
+.adm-sheet-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.adm-song{display:flex;gap:10px;align-items:center}.adm-song img{width:64px;height:64px;border-radius:8px}.adm-song div{flex:1;display:flex;flex-direction:column;gap:6px}
+
+/* publish */
+.adm-result{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:24px 18px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
+.adm-result > svg{width:44px;height:44px;color:var(--green)}
+.adm-result b{font:700 19px 'DM Sans',system-ui,sans-serif}.adm-result p{margin:0 0 8px;color:var(--sub)}
+.adm-result.failure b{color:var(--red)}
+.adm-foot-btns{display:flex;justify-content:space-between;margin-top:22px;padding:0 4px}
+
+/* the room behind every screen (the site's opening view), darker at the top for the titles */
+.adm::before{content:'';position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(14,20,26,.42),rgba(14,20,26,.08) 26%,rgba(14,20,26,0) 55%,rgba(14,20,26,.22)),url(/admin/room.jpg) 50% 50%/cover no-repeat #d8cdb8}
+.adm{position:relative;isolation:isolate}
+.adm-head h1{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35),0 4px 18px rgba(0,0,0,.35)}
+.adm-back,.adm-head-right .adm-link{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.adm-note,.adm-foot span{display:inline-block;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:10px;padding:6px 10px;color:var(--sub2)}
+.adm-note{display:block;width:max-content;max-width:100%;margin:4px 0 10px}
+.adm-foot{text-align:center}
+.adm-empty{background:#fff;border:1px solid var(--line);border-radius:var(--r);margin-top:8px}
+.adm-page > .adm-fields{background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:0 1px 2px rgba(0,0,0,.06);padding:16px 14px}
+.adm-page > .adm-fields .adm-fieldset{box-shadow:none;background:var(--soft);border-color:transparent}
+.adm-page > .adm-fields .adm-fieldset .adm-input,.adm-page > .adm-fields .adm-fieldset .adm-chips,.adm-page > .adm-fields .adm-fieldset .adm-file{background:#fff}
+.adm-page > .adm-fields .adm-field.row{border:0;padding:4px 0;background:none}
+/* home: a big card for each part of the site */
+.adm-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin:8px 0 16px}
+@media (max-width:520px){.adm-cards{grid-template-columns:1fr 1fr;gap:10px}}
+.adm-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:150px;padding:16px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:0 1px 2px rgba(0,0,0,.08),0 6px 18px rgba(0,0,0,.08);transition:transform .15s,box-shadow .15s}
+.adm-card:active{transform:scale(.98)}
+@media (hover:hover){.adm-card:hover{box-shadow:0 1px 2px rgba(0,0,0,.08),0 10px 26px rgba(0,0,0,.14);transform:translateY(-1px)}}
+.adm-card-top{display:flex;align-items:flex-start;justify-content:space-between;width:100%;margin-bottom:auto;padding-bottom:18px}
+.adm-ico.big{width:44px;height:44px;border-radius:11px}.adm-ico.big svg{width:22px;height:22px}
+.adm-card b{font:600 16px 'DM Sans',system-ui,sans-serif;color:var(--ink)}
+.adm-card small{font-size:12.5px;color:var(--sub);line-height:1.35}
+.adm-card .adm-count{font-size:12px;font-weight:600;background:var(--soft);border-radius:999px;padding:3px 9px;color:var(--sub2)}
+.adm-card .adm-dot{width:10px;height:10px;margin-top:4px}
+.adm-page.home{max-width:980px}
+.adm-page > .adm-field{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:0 0 12px}
+.adm-foot-btns .adm-link{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.55),0 0 10px rgba(0,0,0,.35)}
+
+/* the bottom bar on computers: the site's laptop bar (one white box of text buttons, the current one a dark pill);
+   phones keep the phone bar above */
+@media (min-width:721px){
+  .adm-tabs{left:0;right:0;bottom:22px;width:max-content;max-width:none;margin:0 auto;display:flex;gap:2px;padding:5px;border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 4px 12px rgba(0,0,0,.16)}
+  .adm-tabs button{flex-direction:row;height:32px;padding:0 14px;border-radius:6px;font:500 12px 'DM Sans',system-ui,sans-serif;color:#55595f;gap:6px}
+  .adm-tabs button svg{display:none}
+  .adm-tabs button:hover{background:#f1f2f4}
+  .adm-tabs button.on{background:#1d1f22;color:#fff}
+  .adm-badge{position:static;min-width:16px;height:16px;line-height:16px;font-size:10.5px;padding:0 4px}
+  .adm-main{padding-bottom:90px}
+  .adm-toast{bottom:84px}
+}
+@media (min-width:900px){.adm-cards{grid-template-columns:repeat(3,1fr)}}
+
+/* the name tag: as on the site, plus an "admin" pill. Sign-in screen and wide screens: bottom left;
+   narrower screens: at the top of every page (like the site on phones) */
+.adm-nametag b{display:flex;align-items:center;gap:10px}
+.adm-pill{font:600 11px/1 'DM Sans',system-ui,sans-serif;font-style:normal;letter-spacing:.02em;text-transform:lowercase;color:#1d1f22;background:#fff;border:1px solid #dcdee2;border-radius:999px;padding:4px 9px 5px;text-shadow:none;box-shadow:0 1px 2px rgba(0,0,0,.12),0 4px 12px rgba(0,0,0,.16)}
+.adm-nametag.in-app{position:relative;left:auto;bottom:auto;z-index:2;width:100%;max-width:680px;margin:0 auto;padding:calc(16px + var(--safe-t)) 16px 0}
+.adm-nametag.in-app b{font-size:20px}.adm-nametag.in-app span{font-size:10.5px}
+.adm-nametag.in-app + .adm-main .adm-page{padding-top:12px}
+@media (min-width:1240px){
+  .adm-nametag.in-app{position:fixed;left:28px;bottom:26px;width:auto;max-width:none;margin:0;padding:0}
+  .adm-nametag.in-app b{font-size:26px}.adm-nametag.in-app span{font-size:12px}
+  .adm-nametag.in-app + .adm-main .adm-page{padding-top:calc(8px + var(--safe-t))}
+}
+
+/* section headings inside a form: a plain heading in the box (no overlap with its edge) */
+.adm-legend{float:none;display:block;width:auto;margin:0 0 2px!important;padding:0}
+/* laptops: wider pages; the name tag sits at the top left, above the title, so it never covers anything */
+@media (min-width:900px){
+  .adm-page,.adm-page.home{max-width:1120px;padding-left:32px;padding-right:32px}
+  .adm-nametag.in-app{max-width:1120px;padding-left:32px;padding-right:32px}
+}
+@media (min-width:1240px){
+  .adm-nametag.in-app{position:relative;left:auto;bottom:auto;width:100%;margin:0 auto;padding-top:calc(22px + var(--safe-t))}
+  .adm-nametag.in-app + .adm-main .adm-page{padding-top:12px}
+}
+/* laptops: the name tag at the bottom left, level with the bar (as on the site) */
+@media (min-width:721px){
+  .adm-nametag.in-app{position:fixed;left:28px;bottom:22px;top:auto;width:auto;max-width:none;margin:0;padding:0;justify-content:center;min-height:44px}
+  .adm-nametag.in-app b{font-size:24px}.adm-nametag.in-app span{font-size:11.5px}
+  .adm-nametag.in-app + .adm-main .adm-page{padding-top:calc(24px + var(--safe-t))}
+  .adm-main{padding-bottom:110px}
+}
+
+/* live preview: on wide screens a panel beside the form; on phones and tablets a button that opens a sheet */
+.adm-split{display:block}
+.adm-preview{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:0 1px 2px rgba(0,0,0,.08),0 10px 30px rgba(0,0,0,.12);overflow:hidden}
+.adm-preview-head{display:flex;align-items:baseline;gap:8px;padding:11px 14px 10px;border-bottom:1px solid var(--line)}
+.adm-preview-head b{font:700 14px 'DM Sans',system-ui,sans-serif;color:var(--ink)}
+.adm-preview-head span{font-size:12px;color:var(--sub)}
+.adm-preview-head .adm-icon-btn{margin-left:auto;align-self:center}
+.adm-preview-btn{position:fixed;z-index:40;right:calc(16px + env(safe-area-inset-right));bottom:calc(92px + var(--safe-b));display:flex;align-items:center;gap:7px;height:40px;padding:0 15px;border-radius:999px;background:#1d1f22;color:#fff;font:600 13px 'DM Sans',system-ui,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.2),0 8px 22px rgba(0,0,0,.22)}
+.adm-preview.sheet{position:fixed;z-index:60;left:8px;right:8px;top:calc(8px + var(--safe-t));bottom:calc(8px + var(--safe-b));animation:adm-sheet .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes adm-sheet{from{transform:translateY(24px);opacity:0}}
+@media (min-width:721px){.adm-preview-btn{bottom:84px;right:28px}}
+@media (min-width:1100px){
+  .adm-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,44%);gap:24px;max-width:1440px;margin:0 auto;padding:0 32px}
+  .adm-split > .adm-page{max-width:none;margin:0;padding-left:0;padding-right:0;min-width:0}
+  .adm-split > .adm-preview{position:sticky;top:24px;align-self:start;height:calc(100vh - 140px);margin-top:calc(24px + var(--safe-t))}
+}
+/* laptops: pages scroll in the area above the bottom strip, so nothing slides under the name tag or the bar */
+@media (min-width:721px){
+  .adm-main{position:fixed;left:0;right:0;top:0;bottom:84px;overflow:auto;padding-bottom:28px}
+  .adm-preview-btn{bottom:26px}
+}
+@media (min-width:1100px){.adm-split > .adm-preview{height:calc(100vh - 84px - 52px - var(--safe-t))}}
+
+/* preview: phone / laptop switch, and the device frame scaled to fit */
+.adm-preview-head{align-items:center}
+.adm-seg{display:flex;gap:2px;margin-left:auto;padding:3px;border-radius:9px;background:var(--soft)}
+.adm-seg button{display:flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:7px;font:600 12px 'DM Sans',system-ui,sans-serif;color:var(--sub2)}
+.adm-seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.14)}
+.adm-preview-head .adm-icon-btn{margin-left:4px}
+.adm-preview-stage{flex:1;min-height:0;display:grid;place-items:center;background:#e9eaed;overflow:hidden}
+.adm-device{position:relative;overflow:hidden;background:#121314;box-shadow:0 0 0 1px rgba(0,0,0,.18),0 10px 30px rgba(0,0,0,.22)}
+.adm-device.laptop{border-radius:8px}
+.adm-device.phone{border-radius:28px;box-shadow:0 0 0 6px #1d1f22,0 10px 30px rgba(0,0,0,.3)}
+.adm-device iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;display:block;background:#121314}
+.adm-preview-note{margin:0;padding:8px 14px 10px;font-size:11.5px;color:var(--sub);border-top:1px solid var(--line)}
+
+/* home cards: the counts in green */
+.adm-card .adm-count{background:#e6f4ea;color:#1e7a3c}
+
+/* publish: each section a card; each change its place, then Before and After */
+.adm-diffs{display:flex;flex-direction:column;gap:14px;margin:8px 0 16px}
+.adm-diff{background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:0 1px 2px rgba(0,0,0,.06);padding:6px 14px}
+.adm-diff-head{display:flex;align-items:center;gap:10px;padding:8px 0 10px}
+.adm-diff-head .adm-ico{width:34px;height:34px}
+.adm-diff-head b{font-size:15.5px}
+.adm-diff-head small{font-size:12px;color:var(--sub);margin-right:auto}
+.adm-diff-unit{padding:12px 0 14px;border-top:1px solid var(--line)}
+.adm-diff-where{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;font-weight:600;color:var(--ink)}
+.adm-diff-where span{flex:1;min-width:0;overflow-wrap:anywhere}
+.adm-bin{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:8px;color:var(--sub)}
+.adm-bin:hover,.adm-bin:active{background:#fdecea;color:var(--red)}
+.adm-ba{display:grid;gap:8px}
+@media (min-width:721px){.adm-ba.two{grid-template-columns:1fr 1fr}}
+.adm-ba-box{border-radius:10px;padding:9px 12px 10px;font-size:14px;line-height:1.45;overflow-wrap:anywhere;max-height:260px;overflow-y:auto}
+.adm-ba-box small{display:block;margin:0 0 3px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.adm-ba-box p{margin:0;white-space:pre-wrap}
+.adm-ba-box p + p{margin-top:4px}
+.adm-ba-box.before{background:var(--soft);color:var(--sub2)}
+.adm-ba-box.before small{color:var(--sub)}
+.adm-ba-box.after{background:#eef8f1;color:var(--ink)}
+.adm-ba-box.after small{color:#1e7a3c}
+.adm-ba-box.before mark{background:#f7d4d0;color:inherit;border-radius:3px;text-decoration:line-through;text-decoration-color:rgba(160,40,30,.45)}
+.adm-ba-box.after mark{background:#c9ecd4;color:inherit;border-radius:3px}
+.adm-ba-imgrow{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.adm-diff-img{display:inline-flex;align-items:center;gap:8px}
+.adm-diff-img img{width:64px;height:44px;object-fit:cover;border-radius:6px;border:1px solid rgba(0,0,0,.08)}
+
+/* preview: bigger on request (laptops) */
+.adm-preview-scrim{position:fixed;inset:0;z-index:65;background:rgba(10,12,16,.45)}
+.adm-preview.big{position:fixed;z-index:70;left:40px;right:40px;top:28px;bottom:28px;height:auto;margin:0}
+
+/* discard: red */
+.adm-btn.discard{display:flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:var(--red);border-color:#f3b8b3;font-weight:600}
+.adm-btn.discard:hover{background:#fdecea}
+.adm-btn.discard:active{background:#fadbd8}
+
+/* open the site / sign out: phones, small icon buttons at the right end of the bar; computers, bottom right */
+.adm-tabs{grid-template-columns:1fr 1fr auto auto}
+.adm-tab-side{display:grid;place-items:center;width:48px;height:56px;border-radius:10px;color:#55595f}
+.adm-tab-side:active{background:#f1f2f4}
+.adm-corner{display:none}
+@media (min-width:721px){
+  .adm-tab-side{display:none}
+  .adm-corner{position:fixed;z-index:30;right:28px;bottom:22px;display:flex;gap:2px;padding:5px;background:#fff;border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 4px 12px rgba(0,0,0,.16)}
+  .adm-corner a,.adm-corner button{display:flex;align-items:center;gap:5px;height:32px;padding:0 14px;border-radius:6px;font:500 12px 'DM Sans',system-ui,sans-serif;color:#55595f;text-decoration:none}
+  .adm-corner a:hover,.adm-corner button:hover{background:#f1f2f4;color:#1d1f22}
+  .adm-corner button:hover{color:var(--red);background:#fdecea}
+  .adm-corner svg{width:13px;height:13px}
+  .adm-preview-btn{bottom:84px}
+}
+
+/* laptops: the phone-only buttons stay out of the bar */
+@media (min-width:721px){.adm-tabs .adm-tab-side{display:none}}
+
+/* back and reorder: white pills, like the bar */
+.adm-head.has-back{padding-top:48px}
+.adm-back{left:0;top:4px;gap:4px;height:34px;padding:0 14px 0 8px;border-radius:999px;background:#fff;color:#1d1f22!important;text-shadow:none!important;font:600 13px 'DM Sans',system-ui,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.12),0 4px 12px rgba(0,0,0,.16)}
+.adm-back svg{width:18px;height:18px}
+.adm-back:hover{background:#f1f2f4}
+.adm-head-right{top:4px}
+.adm-pill-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px 0 11px;border-radius:999px;background:#fff;color:#1d1f22;font:600 13px 'DM Sans',system-ui,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.12),0 4px 12px rgba(0,0,0,.16)}
+.adm-pill-btn svg{width:15px;height:15px}
+.adm-pill-btn:hover{background:#f1f2f4}
+.adm-pill-btn.on{background:#1d1f22;color:#fff}
+
+/* laptops: the page stays put and its main box scrolls inside itself, so every box keeps its four rounded corners */
+@media (min-width:721px){
+  .adm-main{overflow:hidden;padding-bottom:0}
+  .adm-main > .adm-page,.adm-split,.adm-split > .adm-page{height:100%;box-sizing:border-box}
+  .adm-page{display:flex;flex-direction:column;padding-bottom:20px}
+  .adm-page > *{flex:none}
+  .adm-page > .adm-group,.adm-page > .adm-fields,.adm-page > .adm-diffs{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  .adm-main > .adm-page.home{display:block;overflow-y:auto;padding-bottom:20px}
+}
+/* publish: the changes sit in one box (inner cards flat) */
+.adm-diffs{background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:0 1px 2px rgba(0,0,0,.06);padding:10px;gap:10px}
+.adm-diff{box-shadow:none;background:#fff}
+/* beside the preview: the page row is the screen's height, so its box scrolls instead of running off the bottom */
+@media (min-width:721px){.adm-split{grid-template-rows:minmax(0,1fr)}.adm-split > .adm-page{min-height:0}}
+/* beside the form: the preview fills the same row, so both boxes end on the same line (20px above the bar strip) */
+@media (min-width:1100px){
+  .adm-split > .adm-preview{position:relative;top:auto;align-self:stretch;height:auto;min-height:0;margin:calc(24px + var(--safe-t)) 0 20px}
+}
+@media (min-width:721px){.adm-page > :last-child{margin-bottom:0}}
+.adm-pv-at{display:contents}
+/* card text starts at the same height in every card, so titles line up across a row whatever the description's length */
+.adm-card-top{margin-bottom:0;padding-bottom:30px}
+/* Back / Reorder: a row above the title; on phones it floats at the top while the page scrolls (no strip behind) */
+.adm-controls{display:flex;align-items:center;gap:8px;min-height:34px;padding-top:4px;margin-bottom:6px}
+.adm-controls .adm-back{position:static}
+.adm-controls .adm-head-right{position:static;margin-left:auto}
+.adm-controls + .adm-head{padding-top:0}
+@media (max-width:720px){
+  .adm-controls{position:sticky;top:calc(10px + var(--safe-t));z-index:30;pointer-events:none}
+  .adm-controls > *{pointer-events:auto}
+}
+
+/* review fixes */
+/* hints under labels: darker grey so small text is easy to read (contrast) */
+.adm-label small{color:var(--sub2)}
+/* phones: small icon buttons get a finger-sized tap area */
+@media (max-width:720px){
+  .adm-icon-btn{width:40px;height:40px}
+  .adm-pair{grid-template-columns:1fr 1.4fr 40px}.adm-pair.long{grid-template-columns:1fr 40px}
+  .adm-chip button{width:30px;height:30px}
+  .adm-order > span{width:40px;height:40px}
+}
+/* the Preview button in the top row: a dark pill the size of Back / Reorder */
+.adm-controls > .adm-preview-btn{position:static;margin-left:auto;height:34px;padding:0 14px 0 11px;font-size:13px;gap:6px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 4px 12px rgba(0,0,0,.16)}
+.adm-controls > .adm-head-right + .adm-preview-btn{margin-left:0}
+.adm-controls > .adm-preview-btn svg{width:16px;height:16px}

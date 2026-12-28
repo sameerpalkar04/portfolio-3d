@@ -1,0 +1,5 @@
+[
+  { "app": "Mail", "line": "palkarsameer04@gmail.com", "href": "mailto:palkarsameer04@gmail.com", "title": "Email me", "body": "palkarsameer04@gmail.com" },
+  { "app": "LinkedIn", "line": "Sameer Palkar", "href": "https://www.linkedin.com/in/sameer-palkar-9707b9286/", "title": "Sameer Palkar", "body": "Let’s connect on LinkedIn" },
+  { "app": "GitHub", "line": "sameerpalkar04", "href": "https://github.com/sameerpalkar04", "title": "sameerpalkar04", "body": "See what I’m building on GitHub" }
+]

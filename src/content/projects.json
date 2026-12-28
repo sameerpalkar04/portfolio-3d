@@ -1,0 +1,423 @@
+[
+  {
+    "id": "geospatial-segmentation",
+    "file": "Geospatial-Segmentation.md",
+    "date": "Today, 11:30 PM",
+    "size": "3 KB",
+    "title": "Geospatial Image Segmentation and Temporal Change Analysis",
+    "tags": [
+      "PyTorch",
+      "U-Net",
+      "Computer vision",
+      "Research"
+    ],
+    "summary": "Developing a deep learning framework for land cover segmentation and temporal change detection using U-Net and DeepLabV3+.",
+    "points": [
+      "It enables monitoring of urban expansion and deforestation via multi-temporal analysis and pixel-wise differencing."
+    ],
+    "tools": [
+      "Python",
+      "PyTorch",
+      "U-Net",
+      "DeepLabV3+",
+      "torchvision",
+      "NumPy",
+      "scikit-learn",
+      "Pillow",
+      "Matplotlib",
+      "YAML"
+    ],
+    "markdown": "# Geospatial Image Segmentation and Temporal Change Analysis\n\nDual-input semantic segmentation of paired geospatial images with a U-Net, plus a complete set of training scripts, from a 20-image prototype to config-driven production runs on the full dataset. The work is published in IEEE Xplore.\n\n## Dataset\n\n| | |\n|---|---|\n| Training pairs | 2,968 |\n| Test pairs | 1,694 |\n| Image size | 512 × 512 RGB |\n| Classes | 3 (pixel values 0, 128, 255 → 0, 1, 2) |\n| Task | Dual-output semantic segmentation |\n\nEach sample is a pair of input images (`im1`, `im2`) with a segmentation mask for each (`label1`, `label2`).\n\n## Model\n\nAn enhanced dual-input U-Net:\n\n- **Input:** 6 channels (two 3-channel RGB images stacked)\n- **Output:** two 3-class segmentation masks\n- **Encoder:** 64 → 128 → 256 → 512, with a 1024-channel bottleneck\n- Skip connections, batch normalisation, ReLU and dropout\n- Attention mechanisms in the full-dataset model\n- About **31M parameters** (~120 MB of weights)\n\n## Training pipeline\n\n| Script | Images | GPU-optimised | Augmentation | Early stopping | Config-driven | Time |\n|---|---|---|---|---|---|---|\n| `train_model.py` | 20 | Basic | – | – | – | 5–10 min |\n| `train_model_gpu_optimized.py` | 20 | ✓ | – | – | – | 2–5 min |\n| `train_full_dataset.py` | 4,662 | ✓ | ✓ | ✓ | – | 2–8 h |\n| `train_with_config.py` | Any | ✓ | ✓ | ✓ | ✓ | Configurable |\n\n`resume_training.py` picks training back up from any saved checkpoint.\n\n### Techniques\n\n- **Focal loss** to handle class imbalance\n- **Mixed precision** training with gradient scaling\n- **CosineAnnealingWarmRestarts** learning-rate schedule with the AdamW optimiser\n- **Early stopping** (patience of 10 epochs) and checkpoints every 10 epochs\n- **Augmentation:** horizontal and vertical flips, ±15° rotation, colour jitter, applied identically to images and masks\n- Automatic batch size (2–16, from GPU memory), memory pinning and non-blocking transfers: **2–4× faster** on GPU\n\n### Config-driven experiments\n\nEvery parameter lives in a YAML file, so experiments are named, versioned and reproducible:\n\n```yaml\ntraining:\n  num_epochs: 50\n  batch_size: \"auto\"\n  learning_rate: 0.001\n  optimizer: \"AdamW\"\n  scheduler: \"CosineAnnealingWarmRestarts\"\nmodel:\n  features: [64, 128, 256, 512]\n  dropout_rate: 0.1\n```\n\n```bash\npython3 train_with_config.py --config config_quick_test.yaml\n```\n\n## Results\n\n- **IoU:** 0.7–0.9, tracked per class and as a mean\n- **F1 score:** 0.8–0.95\n- Full-dataset training takes 2–8 hours on a GPU using 2–8 GB of memory\n- JSON training logs, loss and metric curves, and sample predictions for visual checks\n",
+    "links": {
+      "github": "https://github.com/sameerpalkar04/Geospatial-Image-Segmentation",
+      "ieee": "https://ieeexplore.ieee.org/document/11455786",
+      "pdf": "/projects/geospatial-segmentation.pdf",
+      "pdfName": "Land_Cover_Change_Detection_Using_DeepLabv3-ResNet50.pdf"
+    },
+    "team": true,
+    "name": "Geospatial Segmentation",
+    "tagline": "Mapping how land changes over time, pixel by pixel, from paired satellite images.",
+    "category": "Deep learning · Research",
+    "color": "#1f5a46",
+    "tint": "#dcebe2",
+    "ink": "#f4f1e8",
+    "accent": "#e8c35a",
+    "stats": [
+      [
+        "4,662",
+        "image pairs"
+      ],
+      [
+        "512²",
+        "pixels per image"
+      ],
+      [
+        "7",
+        "land classes"
+      ]
+    ],
+    "objectives": [
+      [
+        "See change, not just land",
+        "How might two images of the same place show exactly what changed between them?"
+      ],
+      [
+        "Handle uneven classes",
+        "How might a model stay accurate when some land classes are much rarer than others?"
+      ],
+      [
+        "Experiments you can repeat",
+        "How might every training run be named, versioned and reproducible?"
+      ]
+    ],
+    "features": [
+      {
+        "name": "Dual-input segmentation",
+        "why": "Change only shows up when both dates are looked at together.",
+        "decisions": [
+          "Both images go into one U-Net, stacked as 6 input channels.",
+          "The model outputs two 3-class masks, one for each date.",
+          "Pixel-wise differencing of the masks highlights where land changed."
+        ],
+        "tradeoff": "About 31M parameters, a 120 MB model and 2–8 GB of GPU memory."
+      },
+      {
+        "name": "Training at scale",
+        "why": "Thousands of 512 × 512 image pairs are too heavy for a simple training loop.",
+        "decisions": [
+          "Mixed precision with gradient scaling for faster GPU training.",
+          "Focal loss to handle class imbalance.",
+          "Warm-restart cosine scheduling, with early stopping after 10 flat epochs.",
+          "Checkpoints every 10 epochs, so training can resume."
+        ],
+        "tradeoff": "A full run still takes 2–8 hours on a GPU."
+      },
+      {
+        "name": "Config-driven runs",
+        "why": "Editing scripts by hand makes runs hard to compare.",
+        "decisions": [
+          "Every parameter lives in a YAML file.",
+          "Experiments are named and versioned.",
+          "A quick-test config trains on 20 images for 5 epochs."
+        ],
+        "tradeoff": "More configuration to keep in sync than a single script."
+      }
+    ]
+  },
+  {
+    "id": "scriptsync",
+    "file": "ScriptSync.md",
+    "date": "Today, 12:25 AM",
+    "size": "3 KB",
+    "title": "ScriptSync",
+    "tags": [
+      "Python",
+      "Computer vision",
+      "Hackathon winner"
+    ],
+    "points": [
+      "Developed a multithreaded video translation pipeline with GPU-accelerated OCR and frame differencing, cutting processing time by 60%.",
+      "Won 1st place at VIT Central Hackathon with real-time multi-language translation for 150+ languages.",
+      "Integrated OpenCV, thread-safe caching, fuzzy text matching, and visual text replacement."
+    ],
+    "tools": [
+      "Python",
+      "OpenCV",
+      "EasyOCR",
+      "Threading",
+      "Google Translate API",
+      "FFmpeg"
+    ],
+    "markdown": "# ScriptSync\n\nA local pipeline that translates a video end to end. It handles both:\n\n- **On-screen text in video frames**, using OCR and then redrawing the translated text in place\n- **Spoken audio**, using speech recognition, translation and text-to-speech dubbing\n\n## What the pipeline does\n\n1. Translates on-screen text with the multithreaded video pipeline.\n2. Extracts the source audio from the input video.\n3. Transcribes speech with `faster-whisper`.\n4. Translates the transcript with NLLB (`facebook/nllb-200-distilled-600M`).\n5. Synthesises dubbed speech with MMS-TTS (`facebook/mms-tts-*`).\n6. Muxes the translated video and dubbed audio into the final MP4.\n\n## Project layout\n\n| File | Role |\n|---|---|\n| `av_translate.py` | Entry point for the end-to-end audio–video pipeline |\n| `cli.py` | Command-line wiring |\n| `runner.py` | Orchestrates the audio–video flow |\n| `presets.py` | Preset configuration |\n| `audio/` | Audio modules: ASR, TTS, media, translation, types |\n| `video/` | Video modules: OCR, frame rendering, video pipeline |\n\n## Running it\n\n```bash\npython av_translate.py \\\n  --input input.mp4 \\\n  --output translated_output.mp4 \\\n  --source-lang fr \\\n  --target-lang hi \\\n  --device auto \\\n  --preset balanced\n```\n\n## Presets\n\n| Preset | Trade-off |\n|---|---|\n| `turbo` | Favours speed |\n| `balanced` | The default trade-off |\n| `quality` | Denser frame processing and more conservative settings |\n\nAny preset parameter can be overridden by hand:\n\n```bash\npython av_translate.py \\\n  --input input.mp4 \\\n  --output translated_custom.mp4 \\\n  --source-lang fr \\\n  --target-lang hi \\\n  --preset turbo \\\n  --asr-model large-v3 \\\n  --difference-threshold 0.06\n```\n\n## Key options\n\n| Option | What it sets |\n|---|---|\n| `--input` | Input video path |\n| `--output` | Final translated output path |\n| `--source-lang` | Source language (ISO-639-1 code) |\n| `--target-lang` | Target language (ISO-639-1 code) |\n| `--preset` | `turbo`, `balanced` or `quality` |\n| `--device` | `auto`, `cuda` or `cpu` |\n\nAdvanced frame-processing controls: `--difference-threshold`, `--max-consecutive-skips`, `--max-workers`, `--gpu-concurrency-limit`, `--queue-size` and `--frame-timeout`.\n\n## Speed and quality\n\n- Use a GPU for the best speed with `--device cuda`, or `--device auto` when CUDA is available.\n- Frame differencing skips frames whose text hasn't changed, so only new text goes through OCR.\n\n## Requirements\n\n- `ffmpeg` and `ffprobe` installed and on `PATH`\n- Python dependencies from `requirements.txt` (`pip install -r requirements.txt`)\n- Internet access on the first run, to download the model weights\n",
+    "links": {
+      "github": "https://github.com/sameerpalkar04/scriptsync",
+      "demo": "/projects/scriptsync-demo.mp4"
+    },
+    "team": true,
+    "name": "ScriptSync",
+    "tagline": "Translates a whole video, from the words on screen to the voice, into another language.",
+    "category": "Video translation · Languages",
+    "color": "#c8432f",
+    "tint": "#f8e1da",
+    "ink": "#fff7ef",
+    "accent": "#ffd166",
+    "stats": [
+      [
+        "60%",
+        "faster processing"
+      ],
+      [
+        "150+",
+        "languages"
+      ],
+      [
+        "1st",
+        "VIT YANTRA Central Hackathon"
+      ]
+    ],
+    "objectives": [
+      [
+        "Text in the frame too",
+        "How might text burned into the video be translated and redrawn in place?"
+      ],
+      [
+        "Skip what hasn’t changed",
+        "How might the pipeline avoid running OCR on frames whose text is the same?"
+      ],
+      [
+        "Dub the voice",
+        "How might speech be transcribed, translated and spoken again in the new language?"
+      ]
+    ],
+    "features": [
+      {
+        "name": "On-screen text",
+        "why": "Subtitles miss text that’s part of the picture itself.",
+        "decisions": [
+          "GPU-accelerated OCR finds the text in each frame.",
+          "The translation is drawn back over the original text.",
+          "Fuzzy text matching reuses translations for near-identical text.",
+          "A thread-safe cache shares results across workers."
+        ],
+        "tradeoff": "Redrawn text can’t match every original font exactly."
+      },
+      {
+        "name": "Frame differencing",
+        "why": "OCR on every frame is the slowest part of the pipeline.",
+        "decisions": [
+          "Each frame is compared with the last one processed.",
+          "Only frames that changed past a threshold go to OCR.",
+          "A cap on consecutive skips keeps the text from drifting.",
+          "Multithreaded workers, with a limit on concurrent GPU jobs."
+        ],
+        "tradeoff": "Set the threshold too high and small text changes can be missed."
+      },
+      {
+        "name": "Audio dubbing",
+        "why": "A translated picture with the original voice still isn’t watchable.",
+        "decisions": [
+          "faster-whisper transcribes the speech.",
+          "NLLB-200 translates the transcript.",
+          "MMS-TTS speaks it in the target language.",
+          "FFmpeg joins the new video and audio into the final MP4."
+        ],
+        "tradeoff": "The first run has to download the model weights."
+      }
+    ]
+  },
+  {
+    "id": "mindgarden",
+    "file": "Mindgarden.md",
+    "date": "Today, 12:38 AM",
+    "size": "2 KB",
+    "title": "Mindgarden",
+    "tags": [
+      "Full stack",
+      "Knowledge graph"
+    ],
+    "summary": "A full-stack personal knowledge graph for capturing notes in Markdown, connecting related ideas, and exploring them as an interactive graph.",
+    "points": [
+      "Built tags, named relationships, backlinks and related-note suggestions, shown in a searchable graph grouped and coloured by tag.",
+      "Added version history, offline drafts that sync on reconnect, Markdown/CSV/JSON import and export, and read-only sharing between accounts.",
+      "Generates note summaries and related-idea suggestions locally, without an external AI service."
+    ],
+    "tools": [
+      "React.js",
+      "TypeScript",
+      "Vite",
+      "React Router",
+      "React Flow",
+      "Node.js",
+      "Express.js",
+      "Prisma",
+      "PostgreSQL",
+      "JWT"
+    ],
+    "markdown": "# Mindgarden\n\nA calm, private space for building a personal library of ideas. Each account has its own notes and its own knowledge graph. You add tags, connect related notes, and watch your knowledge take shape over time.\n\n## What you can do\n\n- **Capture:** write in Markdown, start from a template, and drafts save as you type.\n- **Connect:** tags, named relationships, backlinks and related-note suggestions.\n- **Grow:** explore notes in a searchable graph, grouped and coloured by tag.\n\n## Features\n\n- **Stay organised** with search, related-term matching, tag filters, sorting, pins, archive and trash.\n- **Pick up where you left off** with daily notes, reminders and version history you can restore.\n- **Keep ideas portable** with Markdown, CSV and JSON import and export, plus file attachments.\n- **Work offline** with local drafts that sync when you reconnect.\n- **Share selectively** with read-only access for other Mindgarden accounts, revocable at any time.\n- **Get a little perspective** from quick summaries and related-idea suggestions, generated locally without an external AI service.\n\n## Built with\n\n| Area | Tools |\n|---|---|\n| Frontend | React, TypeScript, Vite, React Router, React Flow |\n| Backend | Node.js, Express, Prisma |\n| Database | PostgreSQL |\n| Authentication | Hashed passwords and JWT |\n\n## Project layout\n\n| Folder | Contents |\n|---|---|\n| `backend/` | Express API, Prisma schema and migrations, authentication and data services |\n| `frontend/` | React.js app, dashboard, note editor and graph explorer |\n\n## Running it locally\n\n1. Create a PostgreSQL database. Copy `backend/.env.example` to `backend/.env`, then set `DATABASE_URL` and a private `JWT_SECRET`.\n2. Start the backend:\n\n```bash\ncd backend\nnpm install\nnpx prisma migrate deploy\nnpm run dev\n```\n\n3. In another terminal, copy `frontend/.env.example` to `frontend/.env` and start the frontend:\n\n```bash\ncd frontend\nnpm install\nnpm run dev\n```\n\nThe frontend runs at `http://localhost:5173` and the API at `http://localhost:3000` by default. If your ports differ, set `VITE_API_URL` and `FRONTEND_ORIGIN` in the environment files.\n",
+    "links": {
+      "github": "https://github.com/sameerpalkar04/mindgarden-personal-knowledge-graph"
+    },
+    "name": "Mindgarden",
+    "tagline": "A calm, private place to capture notes and watch your ideas connect.",
+    "category": "Full stack · Knowledge graph",
+    "color": "#5b4bb7",
+    "tint": "#e6e1f7",
+    "ink": "#f7f4ff",
+    "accent": "#b8e986",
+    "stats": [
+      [
+        "3",
+        "import & export formats"
+      ],
+      [
+        "0",
+        "external AI services"
+      ]
+    ],
+    "objectives": [
+      [
+        "Capture without friction",
+        "How might writing a note feel as quick as having the thought?"
+      ],
+      [
+        "Make connections visible",
+        "How might related notes find each other?"
+      ],
+      [
+        "Keep it yours",
+        "How might notes stay private, portable and usable offline?"
+      ]
+    ],
+    "features": [
+      {
+        "name": "Graph explorer",
+        "why": "A list of notes hides how the ideas relate.",
+        "decisions": [
+          "Notes are nodes and connections are edges, drawn with React Flow.",
+          "The graph is grouped and coloured by tag.",
+          "Search and tag filters narrow what’s on screen."
+        ],
+        "tradeoff": "Big graphs get dense, so filters do a lot of the work."
+      },
+      {
+        "name": "Connections",
+        "why": "Ideas grow when they’re linked, not when they sit in folders.",
+        "decisions": [
+          "Tags, named relationships and backlinks between notes.",
+          "Related-note suggestions and quick summaries.",
+          "Suggestions are generated locally, without an external AI service."
+        ],
+        "tradeoff": "Local suggestions are simpler than a hosted model, but nothing leaves the server."
+      },
+      {
+        "name": "Safe and portable",
+        "why": "Notes are only useful if you can trust that they’ll still be there.",
+        "decisions": [
+          "Version history you can restore from.",
+          "Local drafts that sync when you reconnect.",
+          "Markdown, CSV and JSON import and export.",
+          "Read-only sharing with other accounts, revocable at any time."
+        ],
+        "tradeoff": "Offline drafts stay on one device until it reconnects."
+      }
+    ]
+  },
+  {
+    "id": "afterword",
+    "file": "Afterword-Recap.md",
+    "date": "Today, 12:48 AM",
+    "size": "5 KB",
+    "title": "Afterword — The Recap Journal",
+    "tags": [
+      "Full stack",
+      "Generative AI"
+    ],
+    "summary": "A full-stack web app that writes spoiler-free TV recaps up to exactly the episode you’ve watched.",
+    "points": [
+      "Generates structured story recaps with Google Gemini (chapters, episode-tagged beats, key characters) for any episode range at three detail levels, with a narrated full-screen story mode.",
+      "Answers questions using only the episodes you’ve watched, tracks your place to flag newly aired episodes, and shares saved recaps through private links with rich previews.",
+      "Email and Google accounts with scrypt hashing and session versioning; stateless replicas share a Redis cache, rate limits and per-recap locks, and deploy with Docker and Traefik or as a Vercel function."
+    ],
+    "tools": [
+      "React.js",
+      "TypeScript",
+      "Vite",
+      "Node.js",
+      "Express.js",
+      "PostgreSQL",
+      "Redis",
+      "Docker",
+      "Traefik",
+      "Vercel",
+      "Google Gemini",
+      "TMDB",
+      "TVmaze",
+      "Google OAuth"
+    ],
+    "markdown": "# Afterword — The Recap Journal\n\nA React and Express app that writes spoiler-free TV recaps up to exactly the episode you've watched. It supports email and Google accounts, guest recaps, saved and shareable recaps, a narrated story mode, Redis caching, PostgreSQL storage and horizontal scaling.\n\n## What it does\n\n- **Exact show matching**: shows are identified by their TMDB id and matched to TVmaze episode guides through IMDb and TheTVDB ids, so two shows with the same title never get mixed up.\n- **Real episode pickers**: seasons and episodes come from TMDB, and episodes that haven't aired yet are disabled.\n- **Catch-up recaps**: recap just a range, such as \"from S2E3 to S2E8\", instead of the whole show.\n- **Detail levels**: brief, standard or detailed.\n- **Story recaps**: the model returns structured chapters (one per season) with plot beats tagged by episode, a \"where things stand\" summary and the key characters. The page shows them as a timeline with episode stills and cast photos.\n- **Story mode**: a full-screen, page-by-page version of the recap (arrow keys, autoplay with `P`, `Esc` to close).\n- **Narration**: \"Listen\" reads the story aloud and turns the pages like an audiobook. Two narrators use natural Gemini voices, cached in Redis; if AI voices are unavailable, the browser's own voices take over.\n- **Ask about the show**: questions are answered using only the episodes up to where you are, so the answer can't spoil what's next.\n- **Continue watching**: shows you're part-way through, with how many new episodes have aired since your place.\n- **Library and sharing**: signed-in recaps are saved, and any saved recap can be shared through a private link that shows the show's image and title as a preview in WhatsApp, iMessage and Slack.\n\n## Accounts\n\n- Sign up with email and password, or continue with Google (OAuth 2.0). Accounts with the same email are joined.\n- Passwords are hashed with scrypt, and logins and sign-ups are rate limited.\n- Each session carries a version stored on the account, so changing the password, linking Google or deleting the account signs out every other session.\n- Settings cover appearance (system, light or dark), the narrator and speed, password, sign out and account deletion.\n- Guests can make one recap before signing in.\n\n## Reliability\n\n- If the main Gemini model is overloaded or out of quota, the next model in a fallback list takes over, and a backup AI service (Groq) steps in if every Gemini model is unavailable.\n- Rate limits count only recaps that call the model: cached recaps are free and failed attempts are given back. There are per-user limits every 10 minutes and every day, plus an optional site-wide daily cap. Users see what's left under the recap button.\n- Show search tolerates typos, ranking results from a catalogue of roughly 800 to 900 well-known shows.\n\n## Architecture\n\n| Layer | What it does |\n|---|---|\n| Frontend | React and TypeScript on Vite, with light and dark themes |\n| Backend | Express API for search, recaps, questions, narration, auth, history and sharing |\n| Cache | Redis: the shared recap cache, TMDB and TVmaze response caches, rate limits and per-recap locks |\n| Database | PostgreSQL for accounts, saved recaps, share links and watch progress |\n| Gateway | Traefik routes requests and load-balances across healthy backend containers |\n\n## Scaling\n\nEvery backend replica is stateless:\n\n- Sessions are signed cookies, so any replica can serve any request.\n- Recaps are cached by show, episode range, detail level and model, so every user benefits from the shared cache.\n- A per-recap lock in Redis means two replicas never generate the same recap at once; the second waits for the first's result.\n- The backend starts without Redis or PostgreSQL and reconnects in the background, and `/health` reports both so Traefik only routes to healthy replicas.\n- Schema migrations take a PostgreSQL advisory lock so replicas can start together.\n\n## Running it\n\nWith Docker Desktop and Node.js installed, and `backend/.env` filled in:\n\n```bash\nnpm start\n```\n\nThis starts PostgreSQL and Redis in Docker, then runs the backend (port 3001) and the frontend (port 5173).\n\nTo run the whole stack in containers, behind Traefik, and scale the API:\n\n```bash\ndocker compose up --build --scale backend=3\n```\n\n## Deployment\n\n- **Vercel**: the frontend is served as static files and the Express backend runs as one Vercel Function, with hosted PostgreSQL (Neon) and Redis (Upstash), all on free tiers.\n- **Your own server**: a second Compose file adds HTTPS with Let's Encrypt certificates through Traefik.\n\n## Key environment variables\n\n| Variable | Purpose |\n|---|---|\n| `GEMINI_API_KEY` | Recap, question and narration generation |\n| `GEMINI_FALLBACK_MODELS` | Models to try, in order, when the main one is unavailable |\n| `GROQ_API_KEY` | Optional backup AI service |\n| `TMDB_API_KEY` | Show search, posters and episode lists |\n| `REDIS_URL` | Shared caches, rate limits and locks |\n| `DATABASE_URL` | Accounts, saved recaps and watch progress |\n| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google sign-in |\n| `AUTH_SESSION_SECRET` | Signing key for session and OAuth cookies |\n",
+    "links": {
+      "github": "https://github.com/sameerpalkar04/recap-website"
+    },
+    "name": "Afterword",
+    "tagline": "Spoiler-free TV recaps that stop exactly at the last episode you watched.",
+    "category": "Full stack · Generative AI",
+    "color": "#24283b",
+    "tint": "#e3e5ee",
+    "ink": "#f6f1e7",
+    "accent": "#f2b84b",
+    "stats": [
+      [
+        "3",
+        "detail levels"
+      ],
+      [
+        "2",
+        "AI narrators"
+      ],
+      [
+        "800+",
+        "shows in search"
+      ]
+    ],
+    "objectives": [
+      [
+        "Never spoil what’s next",
+        "How might a recap, or an answer, stop exactly where you are in a show?"
+      ],
+      [
+        "A story, not a summary",
+        "How might a recap read like a story you can follow, or listen to?"
+      ],
+      [
+        "Stay up when it’s busy",
+        "How might it keep working when a model is overloaded or traffic spikes?"
+      ]
+    ],
+    "features": [
+      {
+        "name": "Story recaps",
+        "why": "Catching up on a show shouldn’t mean rewatching it, or reading past where you are.",
+        "decisions": [
+          "Shows are matched by TMDB id to TVmaze episode guides, so same-title shows never mix.",
+          "Recap any range of episodes at a brief, standard or detailed level.",
+          "Gemini returns structured chapters with episode-tagged beats and key characters.",
+          "A timeline with episode stills, plus a full-screen story mode."
+        ],
+        "tradeoff": "Every new recap costs a model call, which is why the shared cache matters."
+      },
+      {
+        "name": "Listen & ask",
+        "why": "Sometimes you want the story read to you, or just one question answered.",
+        "decisions": [
+          "Story mode narrates the recap like an audiobook with two natural Gemini voices.",
+          "Narration is cached in Redis, with the browser’s own voices as a fallback.",
+          "Questions are answered using only the episodes up to where you are.",
+          "Continue watching shows how many episodes have aired since your place."
+        ],
+        "tradeoff": "AI voices use free quota; when it runs out, the browser voices take over."
+      },
+      {
+        "name": "Accounts & sharing",
+        "why": "Recaps are worth keeping, and worth sending to a friend.",
+        "decisions": [
+          "Email and password (scrypt) or Google sign-in, joined by email.",
+          "Session versions sign out other sessions after a password change.",
+          "Saved recaps can be shared through private links with rich previews.",
+          "Guests get one recap before signing in."
+        ],
+        "tradeoff": "Password reset by email isn’t built yet, because it needs an email provider."
+      },
+      {
+        "name": "Built to scale",
+        "why": "One server falls over the moment a recap gets popular, or a model gets busy.",
+        "decisions": [
+          "Stateless replicas behind Traefik share Redis caches, rate limits and per-recap locks.",
+          "Fallback Gemini models, then a backup AI service, when the main model is unavailable.",
+          "Starts without Redis or PostgreSQL and reconnects in the background.",
+          "Deploys with Docker Compose or as a single Vercel function."
+        ],
+        "tradeoff": "A deleted recap stays in the shared cache until it expires."
+      }
+    ]
+  }
+]

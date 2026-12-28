@@ -1,2 +1,2 @@
-Drop photos (.jpg, .jpeg, .png, .webp) into this folder.
-They appear automatically, in name order, on the camera's screen in the room.
+The camera's photos. Which ones show, in what order and with which captions is in src/content/photos.json,
+edited from the admin app (yoursite/admin → Photos), which also adds and removes the files here.

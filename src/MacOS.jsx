@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { SKILL_ICONS, SKILL_GROUPS } from './skillIcons'
+import CERT_DATA from './content/certifications.json'
 import { PROJECTS } from './projects'
 import { ProjectVisual } from './projectVisuals'
 import { RESUME_DOWNLOAD, RESUME_NAME, loadResume } from './resume'
@@ -53,11 +54,10 @@ const ImgIcon = ({ size = 16 }) => <svg viewBox="0 0 24 24" width={size} height=
 const BadgeIcon = ({ size = 16 }) => <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true"><circle cx="12" cy="10" r="7" fill="#f80000"/><path d="M8 16l-1.5 6L12 20l5.5 2L16 16" fill="#c40000"/><rect x="8" y="8" width="8" height="4" rx="2" fill="none" stroke="#fff" strokeWidth="1.6"/></svg>
 
 // ── content ──
-export const OCI = {
-  title: 'Oracle Cloud Infrastructure 2023 AI Certified Foundations Associate', issuer: 'Oracle University', issued: 'July 29, 2024', id: '100756114OCI23AIFCA',
-  tags: ['Machine Learning', 'Transformers', 'RAG', 'Large Language Models'], image: '/certs/oci-ai-foundations.jpg', pdf: '/certs/oci-ai-foundations.pdf',
-  link: 'https://catalog-education.oracle.com/ords/certview/sharebadge?id=7824262FBF3F3E095BB71DF852E083CA468D553B477E117F84ECCD06AE90EE76',
-}
+export const CERTS = CERT_DATA.map((c) => ({ ...c, id: c.credentialId }))
+export const OCI = CERTS[0]
+const CERT_LIST = CERTS
+const SKILL_GROUP_LIST = SKILL_GROUPS
 // the résumé PDF (the same file as in the room's Files), opens in Preview
 const RESUME_ITEM = { id: 'resume', name: RESUME_NAME, kind: 'PDF document', date: 'Today, 9:00 AM', size: '120 KB', icon: (s) => <MdIcon size={s} label="PDF" tone="#e5483b"/> }
 // 3D modelling is a hobby: a plain folder at the end of the desktop, one sub-folder of renders per model
@@ -228,9 +228,9 @@ export function SkillLogo({ name }) {
 }
 const NOTE_LIST = [
   { id: 'skills', title: 'Skills', time: '6:00 PM', blurb: () => `${SKILL_GROUPS.reduce((a, [, l]) => a + l.length, 0)} tools across ${SKILL_GROUPS.length} areas` },
-  { id: 'certs', title: 'Certifications', time: '5:58 PM', blurb: () => 'Oracle Cloud Infrastructure 2023 AI Foundations' },
+  { id: 'certs', title: 'Certifications', time: '5:58 PM', blurb: () => CERTS.map((c) => c.short || c.title).join(', ') },
 ]
-function SkillsNote() {
+function SkillsNote({ groups: SKILL_GROUPS = SKILL_GROUP_LIST }) {
   return <>
     <p className="nd-date">14 November 2026 at 6:00 PM</p>
     <h1>Skills</h1>
@@ -240,20 +240,20 @@ function SkillsNote() {
     </section>)}
   </>
 }
-function CertsNote() {
+function CertsNote({ certs: CERTS = CERT_LIST }) {
   return <>
     <p className="nd-date">14 November 2026 at 5:58 PM</p>
     <h1>Certifications</h1>
-    <section className="nd-cert">
-      <h2>{OCI.title}</h2>
-      <p className="nd-meta">{OCI.issuer} · Issued {OCI.issued} · Credential ID {OCI.id}</p>
-      <a className="nd-cert-img" href={OCI.pdf} target="_blank" rel="noreferrer" title="Open the certificate (PDF)"><img src={OCI.image} alt="Oracle Certified Foundations Associate certificate" draggable="false"/><span>PDF</span></a>
-      <div className="nd-chips">{OCI.tags.map((t) => <span key={t} className="nd-chip plain">{t}</span>)}</div>
-      <div className="nd-actions">
-        <a className="nd-btn primary" href={OCI.link} target="_blank" rel="noreferrer">View credential ↗</a>
-        <a className="nd-btn" href={OCI.pdf} target="_blank" rel="noreferrer">Open PDF ↗</a>
-      </div>
-    </section>
+    {CERTS.map((c) => <section key={c.title} className="nd-cert">
+      <h2>{c.title}</h2>
+      <p className="nd-meta">{[c.issuer, c.issued && `Issued ${c.issued}`, c.id && `Credential ID ${c.id}`].filter(Boolean).join(' · ')}</p>
+      {c.image && <a className="nd-cert-img" href={c.pdf || c.image} target="_blank" rel="noreferrer" title={c.pdf ? 'Open the certificate (PDF)' : 'Open the certificate'}><img src={c.image} alt={c.imageAlt || `${c.title} certificate`} draggable="false"/>{c.pdf && <span>PDF</span>}</a>}
+      {c.tags?.length > 0 && <div className="nd-chips">{c.tags.map((t) => <span key={t} className="nd-chip plain">{t}</span>)}</div>}
+      {(c.link || c.pdf) && <div className="nd-actions">
+        {c.link && <a className="nd-btn primary" href={c.link} target="_blank" rel="noreferrer">View credential ↗</a>}
+        {c.pdf && <a className="nd-btn" href={c.pdf} target="_blank" rel="noreferrer">Open PDF ↗</a>}
+      </div>}
+    </section>)}
   </>
 }
 function Notes({ note, onNote }) {
@@ -457,16 +457,16 @@ function Reader({ project: p, onBack }) {
     </header>
     {p.stats?.length > 0 && <div className="cs-stats">{p.stats.map(([n, l]) => <div key={l}><b>{n}</b><span>{l}</span></div>)}</div>}
     <div className="cs-body">
-      <section className="cs-sec">
+      {(p.summary || p.points?.length > 0) && <section className="cs-sec">
         <SecHead n="01" label="Overview" title="Description"/>
         {p.summary && <p className="cs-lede">{p.summary}</p>}
         {p.points?.length > 0 && <ul className="cs-points">{p.points.map((t) => <li key={t}>{t}</li>)}</ul>}
-      </section>
-      <section className="cs-sec">
+      </section>}
+      {p.tools?.length > 0 && <section className="cs-sec">
         <SecHead n="02" label="Tools" title="Tools"/>
         <div className="nd-chips">{p.tools.map((n) => <span key={n} className="nd-chip"><i><SkillLogo name={n}/></i>{n}</span>)}</div>
-      </section>
-      {p.objectives && <section className="cs-sec">
+      </section>}
+      {p.objectives?.length > 0 && <section className="cs-sec">
         <SecHead n="03" label="Goals" title="Problem statement"/>
         <ol className="cs-goals">{p.objectives.map(([t, q], i) => <li key={t}><span>{String(i + 1).padStart(2, '0')}</span><div><b>{t}</b><p>{q}</p></div></li>)}</ol>
       </section>}
@@ -738,3 +738,6 @@ function TouchFlag() {
   useEffect(() => { const el = document.querySelector('.mac-desktop'); el?.classList.add('is-touch'); return () => el?.classList.remove('is-touch') }, [])
   return null
 }
+
+// for the admin app's live preview
+export { ProjectCover, Reader, SkillsNote, CertsNote }

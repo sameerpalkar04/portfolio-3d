@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <meta name="robots" content="noindex"/>
+  <title>Preview · Sameer Palkar</title>
+  <script>
+    // phone mode: the site picks its phone layouts with (pointer: coarse); answer yes here so the views lay out as on a phone
+    if (new URLSearchParams(location.search).get('m') === 'phone') {
+      var real = window.matchMedia.bind(window)
+      var fake = function (q, on) { return { matches: on, media: q, onchange: null, addEventListener: function () {}, removeEventListener: function () {}, addListener: function () {}, removeListener: function () {}, dispatchEvent: function () { return false } } }
+      window.matchMedia = function (q) {
+        if (/pointer:\s*coarse|hover:\s*none/.test(q)) return fake(q, true)
+        if (/pointer:\s*fine|hover:\s*hover/.test(q)) return fake(q, false)
+        return real(q)
+      }
+      document.documentElement.classList.add('pv-phone')
+    }
+  </script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/admin/preview.jsx"></script>
+</body>
+</html>

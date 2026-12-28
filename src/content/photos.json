@@ -1,0 +1,91 @@
+[
+  {
+    "file": "01-travel-balloon.jpg",
+    "caption": "A hot air balloon drifting over the hills",
+    "when": "Travel · May 2024",
+    "focus": "50% 60%",
+    "mirror": true
+  },
+  {
+    "file": "02-travel-peaks.jpg",
+    "caption": "Last light on the snow peaks",
+    "when": "Travel · June 2024",
+    "focus": "50% 38%"
+  },
+  {
+    "file": "03-travel-beach-sunset.jpg",
+    "caption": "A sky on fire over an empty beach",
+    "when": "Travel · June 2025",
+    "focus": "50% 48%"
+  },
+  {
+    "file": "04-travel-beach-footprints.jpg",
+    "caption": "Footprints all the way to the cliffs",
+    "when": "Travel · December 2025",
+    "focus": "50% 55%"
+  },
+  {
+    "file": "05-oracle-office.jpg",
+    "caption": "First days at Oracle",
+    "when": "Oracle · August 2026",
+    "focus": "50% 48%"
+  },
+  {
+    "file": "06-oracle-volunteering.jpg",
+    "caption": "Painting walls with Oracle Volunteering",
+    "when": "Oracle · September 2026"
+  },
+  {
+    "file": "07-college-friends.jpg",
+    "caption": "gitblameher: my DevJams and Yantra hack team",
+    "when": "College · September 2024"
+  },
+  {
+    "file": "08-college-kurtas.jpg",
+    "caption": "Kurta day with the gang",
+    "when": "College · January 2023",
+    "focus": "50% 38%"
+  },
+  {
+    "file": "09-college-crew.jpg",
+    "caption": "The college crew",
+    "when": "College · October 2025"
+  },
+  {
+    "file": "10-college-team.jpg",
+    "caption": "ISTE board of 2024–25",
+    "when": "College · March 2025"
+  },
+  {
+    "file": "11-college-outreach.jpg",
+    "caption": "Volunteering at a school for special kids",
+    "when": "College · September 2023"
+  },
+  {
+    "file": "12-college-riviera.jpg",
+    "caption": "With Ritviz at Riviera 2026",
+    "when": "College · March 2026",
+    "focus": "50% 47%"
+  },
+  {
+    "file": "13-college-award.jpg",
+    "caption": "Riviera 2026 OC thanksgiving",
+    "when": "College · March 2026"
+  },
+  {
+    "file": "14-college-farewell.jpg",
+    "caption": "Farewell, Class of 2026",
+    "when": "College · 2026"
+  },
+  {
+    "file": "15-convocation-degree.jpg",
+    "caption": "Degree in hand: B.Tech, done",
+    "when": "Convocation · August 2026",
+    "focus": "50% 30%"
+  },
+  {
+    "file": "16-convocation-stage.jpg",
+    "caption": "On stage at VIT’s 41st Annual Convocation",
+    "when": "Convocation · August 2026"
+  }
+]

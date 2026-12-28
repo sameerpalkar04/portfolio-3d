@@ -1,0 +1,18 @@
+/* the admin's preview frame: the site's views over the room */
+html{background:#121314}
+html,body,#root{margin:0;height:100%;overflow:hidden}
+body,#root{background:transparent!important}
+.pv{position:relative;min-height:100%}
+.pv-empty{margin:0;padding:40px 20px;text-align:center;color:#8a8f96;font:500 13px 'DM Sans',system-ui,sans-serif}
+.pv-cert{position:fixed;object-fit:fill;display:block}
+/* the site's first-visit tips aren't needed here */
+.pv .look-cue{display:none!important}
+.pv-phone{--box-r:14px}
+
+/* the room at the moment each close-up is open, as on the site (measured frames, exactly the preview's size) */
+.pv-frame{position:fixed;left:0;top:0;width:100vw;height:100vh;object-fit:cover;pointer-events:none;user-select:none}
+.pv-empty{position:relative;z-index:1;color:#fff}
+/* name and basics: the room as it is, the name tag on it */
+.pv-is-profile::before{content:'';position:fixed;inset:0;z-index:-1;background:#121314 url('/admin/room.jpg') center/cover}
+.pv-room{position:fixed;inset:0}
+.pv-replay{position:fixed;z-index:9;top:14px;right:14px;height:32px;padding:0 13px;border:1px solid #dcdee2;border-radius:999px;background:#fff;color:#1d1f22;font:600 12px 'DM Sans',system-ui,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.12),0 4px 12px rgba(0,0,0,.16);cursor:pointer}

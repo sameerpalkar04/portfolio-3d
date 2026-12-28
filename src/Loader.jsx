@@ -1,3 +1,4 @@
+import PROFILE from './content/profile.json'
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 
@@ -148,7 +149,7 @@ export default function Loader({ progress, loaded, total, ready, onEnter }) {
       </div>
     </header>
     <main className="cad-view">
-      <div className="cad-name"><b>sameer palkar</b><span>// software engineer</span></div>
+      <div className="cad-name"><b>{PROFILE.name.toLowerCase()}</b><span>// {PROFILE.role}</span></div>
       <FloorPlan api={plan} done={done} onPen={setPen} coordsRef={coordsRef}/>
     </main>
     <footer className="cad-cmd">

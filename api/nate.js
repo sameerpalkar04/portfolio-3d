@@ -9,6 +9,21 @@
 // Needs GEMINI_API_KEY (free, aistudio.google.com) — Vercel → Settings → Environment Variables, and
 // .env.local for development. NATE_MODEL picks the model (default: Google's current Flash-Lite).
 import INDEX from './_nate-index.json' with { type: 'json' }
+import { buildPassages } from './_nate-passages.js'
+import profile from '../src/content/profile.json' with { type: 'json' }
+import book from '../src/content/book.json' with { type: 'json' }
+import projects from '../src/content/projects.json' with { type: 'json' }
+import awards from '../src/content/awards.json' with { type: 'json' }
+import skills from '../src/content/skills.json' with { type: 'json' }
+import contacts from '../src/content/contacts.json' with { type: 'json' }
+import certifications from '../src/content/certifications.json' with { type: 'json' }
+import songs from '../src/content/songs.json' with { type: 'json' }
+import photos from '../src/content/photos.json' with { type: 'json' }
+
+// the passages always come from the published content; embeddings saved in the index file are reused for
+// passages whose text hasn't changed, and the rest are embedded on the first question
+const CHUNKS = buildPassages({ profile, book, projects, awards, skills, contacts, certifications, songs, photos })
+const SAVED = new Map((INDEX.chunks || []).filter((c) => c.v).map((c) => [`${c.title}\n${c.text}`, c.v]))
 
 const MODELS = [process.env.NATE_MODEL, 'gemini-flash-lite-latest', 'gemini-flash-latest'].filter(Boolean)
 const API = 'https://generativelanguage.googleapis.com/v1beta/models'
@@ -19,7 +34,7 @@ const MAX_CALLS = 5
 const STOP = new Set('a an the and or of to in on for with is are was were be been his he him sameer what which who how does did do can could tell me about i you your it its this that has have had at by from as any some'.split(' '))
 const stem = (w) => w.replace(/(ies)$/, 'y').replace(/(ing|ed|es|s)$/, '')
 const terms = (t) => t.toLowerCase().replace(/[^a-z0-9+#.\s]/g, ' ').split(/\s+/).filter((w) => w && !STOP.has(w)).map(stem)
-const DOCS = INDEX.chunks.map((c) => terms(`${c.title} ${c.title} ${c.text} ${c.k || ''}`))
+const DOCS = CHUNKS.map((c) => terms(`${c.title} ${c.title} ${c.text} ${c.k || ''}`))
 const AVG = DOCS.reduce((a, d) => a + d.length, 0) / DOCS.length
 const DF = new Map(); for (const d of DOCS) for (const w of new Set(d)) DF.set(w, (DF.get(w) || 0) + 1)
 function bm25(query) {
@@ -33,11 +48,11 @@ function bm25(query) {
 // search by meaning: if the index file has no embeddings yet, the passages are embedded on the first
 // question (one batch call) and kept in memory for as long as this server instance lives
 const EMBED = process.env.NATE_EMBED_MODEL || INDEX.model || 'gemini-embedding-001', DIMS = 768
-let docVecs = INDEX.model ? INDEX.chunks.map((c) => c.v) : null, docJob = null
+let docVecs = INDEX.model && CHUNKS.every((c) => SAVED.has(`${c.title}\n${c.text}`)) ? CHUNKS.map((c) => SAVED.get(`${c.title}\n${c.text}`)) : null, docJob = null
 function ensureDocVecs(key) {
   if (docVecs || docJob) return docJob
-  docJob = fetch(`${API}/${EMBED}:batchEmbedContents`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ requests: INDEX.chunks.map((c) => ({ model: `models/${EMBED}`, content: { parts: [{ text: `${c.title}\n${c.text}${c.k ? `\n(${c.k})` : ''}` }] }, taskType: 'RETRIEVAL_DOCUMENT', title: c.title, outputDimensionality: DIMS })) }) })
-    .then((r) => r.json()).then((d) => { if (d.embeddings?.length === INDEX.chunks.length) docVecs = d.embeddings.map((e) => e.values); else console.warn('nate: embeddings unavailable', d?.error?.message) })
+  docJob = fetch(`${API}/${EMBED}:batchEmbedContents`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ requests: CHUNKS.map((c) => ({ model: `models/${EMBED}`, content: { parts: [{ text: `${c.title}\n${c.text}${c.k ? `\n(${c.k})` : ''}` }] }, taskType: 'RETRIEVAL_DOCUMENT', title: c.title, outputDimensionality: DIMS })) }) })
+    .then((r) => r.json()).then((d) => { if (d.embeddings?.length === CHUNKS.length) docVecs = d.embeddings.map((e) => e.values); else console.warn('nate: embeddings unavailable', d?.error?.message) })
     .catch((e) => console.warn('nate: embeddings unavailable', e.message)).finally(() => { docJob = null })
   return docJob
 }
@@ -55,9 +70,9 @@ async function search(query, key, k = 5, { fast = false } = {}) {
   if (fast && !docVecs) ensureDocVecs(key)
   const kw = norm(bm25(query)), qv = fast && !docVecs ? null : await embed(query, key).catch(() => null)
   const sem = qv && docVecs ? docVecs.map((v) => (v ? Math.max(0, cos(qv, v)) : 0)) : null
-  const score = INDEX.chunks.map((_, i) => (sem ? .65 * sem[i] + .35 * kw[i] : kw[i]))
+  const score = CHUNKS.map((_, i) => (sem ? .65 * sem[i] + .35 * kw[i] : kw[i]))
   return score.map((s, i) => [s, i]).filter(([s]) => s > 0).sort((a, b) => b[0] - a[0]).slice(0, k)
-    .map(([, i]) => { const { id, title, text, place, url } = INDEX.chunks[i]; return { id, title, text, place, url } })
+    .map(([, i]) => { const { id, title, text, place, url } = CHUNKS[i]; return { id, title, text, place, url } })
 }
 
 // ── the agent ──

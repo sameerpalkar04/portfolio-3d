@@ -4,7 +4,9 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { PROJECTS } from './projects'
 import { ACHIEVEMENTS } from './achievements'
 import { SKILL_GROUPS } from './skillIcons'
-import { OCI, SkillLogo } from './MacOS'
+import { CERTS, SkillLogo } from './MacOS'
+import PROFILE from './content/profile.json'
+import BOOK from './content/book.json'
 import { RESUME_DOWNLOAD, RESUME_VIEW } from './resume'
 import { FloorPlan, STROKES } from './Loader'
 import './classic.css'
@@ -14,21 +16,15 @@ import './classic.css'
 
 const store = { get: (k) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch { /* private mode */ } } }
 
-const WORK = [{
-  logo: '/about/oracle-tile.png', role: 'Application Software Engineer 1', org: 'Oracle Financial Services Software Ltd.', when: 'Aug 2026 – Present',
-  points: [
-    'Working on Oracle’s Accounting Foundation Cloud Service (AFCS).',
-    'Developing across the Data Integration Hub (DIH) and Sub Ledger Applications (SLA) modules.',
-    'Implemented API test automation, making API testing faster and more reliable.',
-  ],
-}]
-const EXTRA = [
-  { logo: '/about/riviera-mark.png', role: 'Organizer, Design & Print', org: 'Riviera 2026 · VIT Vellore', when: 'Feb 2026',
-    points: ['Led the digital design team for VIT’s flagship festival of 40,000+ people.', 'Oversaw visual content strategy, promotions and multimedia coordination.'] },
-  { logo: '/about/iste-logo.png?v=2', role: 'Publicity Head', org: 'ISTE · VIT Chapter, Vellore', when: 'Apr 2024 – Mar 2025',
-    points: ['Directed publicity campaigns across platforms, driving 5,000+ student engagements.', 'Led outreach for the Technica hackathon, coordinating a 40+ member team for seamless execution with 2,100+ participants.'] },
-]
-const CITIES = ['bengaluru', 'gurugram'] // where I'm based, in turns (as in the room's corner)
+// Work and extracurriculars come from the book (content/book.json): the entries marked for the classic page,
+// with the month names shortened ("August 2026" → "Aug 2026").
+const shortDate = (d = '') => d.replace(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/g, (m) => (m === 'May' ? m : m.slice(0, 3)))
+const classicEntries = (layout) => BOOK.chapters.filter((c) => c.layout === layout).flatMap((c) => c.entries).filter((e) => e.onClassic)
+  .map((e, i) => ({ e, i })).sort((a, b) => (a.e.classicOrder ?? 99 + a.i) - (b.e.classicOrder ?? 99 + b.i))
+  .map(({ e }) => ({ logo: e.logo, role: e.role || e.title, org: e.classicOrg || e.org || (e.role ? e.title : ''), when: shortDate(e.date), points: e.points || [] }))
+const WORK = classicEntries('experience')
+const EXTRA = classicEntries('activities')
+const CITIES = PROFILE.cities // where I'm based, in turns (as in the room's corner)
 const LINK_LABEL = { github: 'Source code', ieee: 'IEEE paper', website: 'Website', live: 'Live site' }
 const LINK_ICON = { github: 'code', ieee: 'doc', website: 'out', live: 'out' }
 
@@ -103,7 +99,7 @@ export function ClassicSite({ contacts = [], onView, nate, slowNotice = false })
 
   return <div ref={scroller} className={`classic theme-${theme}`} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 120)}>
     <header className={`cl-bar${scrolled ? ' is-scrolled' : ''}`}>
-      <button className="cl-brand" onClick={toTop} aria-label="Sameer Palkar, back to top"><b>Sameer Palkar</b><span>software engineer</span></button>
+      <button className="cl-brand" onClick={toTop} aria-label={`${PROFILE.name}, back to top`}><b>{PROFILE.name}</b><span>{PROFILE.role}</span></button>
       <div className="cl-bar-tools">
         <motion.button className="cl-view-btn" onClick={() => onView?.('interactive')} {...tap}>{Icon.cube}<span>View in interactive 3D</span></motion.button>
         <button className={`cl-switch${theme === 'dark' ? ' on' : ''}`} role="switch" aria-checked={theme === 'dark'} aria-label="Dark mode" title={theme === 'dark' ? 'Light mode' : 'Dark mode'} onClick={flipTheme}>
@@ -119,13 +115,12 @@ export function ClassicSite({ contacts = [], onView, nate, slowNotice = false })
     </div>}
     <main className="cl-page">
       <section className="cl-hero">
-        <img className="cl-photo" src="/photo-frame.jpg" alt="Sameer Palkar" draggable="false"/>
+        <img className="cl-photo" src="/photo-frame.jpg" alt={PROFILE.name} draggable="false"/>
         <div className="cl-about">
-          <h1>Sameer Palkar</h1>
-                    <p className="cl-lede">I’m a software engineer working across backend development, full‑stack technologies, and artificial intelligence. I build scalable applications, solve complex problems, and explore new technologies to develop efficient and practical solutions for real‑world challenges.</p>
+          <h1>{PROFILE.name}</h1>
+                    <p className="cl-lede">{BOOK.intro.lede}</p>
           <ul className="cl-facts">
-            <li>B.Tech CSE, VIT Vellore · CGPA 9.27</li>
-            <li>English · Hindi · Marathi</li>
+            {PROFILE.classicFacts.map((f) => <li key={f}>{f}</li>)}
           </ul>
           <div className="cl-row-btns">
             <FeedbackButton href={RESUME_DOWNLOAD} download="Sameer-Palkar-Resume.pdf" icon={Icon.down} label="Download résumé" done={Icon.check} doneLabel="Downloading…"/>
@@ -168,12 +163,12 @@ export function ClassicSite({ contacts = [], onView, nate, slowNotice = false })
       </Section>
 
       <Section title="Certifications" root={scroller}>
-        <Entry title="OCI 2023 AI Certified Foundations Associate" meta={`${OCI.issuer} · ID ${OCI.id}`} when="Jul 2024" lead="Machine learning, transformers, retrieval‑augmented generation and large language models on Oracle Cloud.">
-          <div className="cl-actions">
-            <motion.button className="cl-btn sm" onClick={() => setCert({ src: OCI.image, title: 'Oracle certificate', pdf: OCI.pdf })} {...tap}>{Icon.award}<span>View certificate</span></motion.button>
-            <motion.a className="cl-btn sm ghost" href={OCI.link} target="_blank" rel="noreferrer" {...tap}>{Icon.shield}<span>Verify credential</span></motion.a>
-          </div>
-        </Entry>
+        {CERTS.map((c) => <Entry key={c.title} title={c.classicTitle || c.title} meta={[c.issuer, c.id && `ID ${c.id}`].filter(Boolean).join(' · ')} when={c.classicWhen || c.issued} lead={c.classicLead}>
+          {(c.image || c.link) && <div className="cl-actions">
+            {c.image && <motion.button className="cl-btn sm" onClick={() => setCert({ src: c.image, title: c.classicViewTitle || `${c.title} certificate`, pdf: c.pdf })} {...tap}>{Icon.award}<span>View certificate</span></motion.button>}
+            {c.link && <motion.a className="cl-btn sm ghost" href={c.link} target="_blank" rel="noreferrer" {...tap}>{Icon.shield}<span>Verify credential</span></motion.a>}
+          </div>}
+        </Entry>)}
       </Section>
 
       <Section title="Extracurriculars" root={scroller}>
@@ -203,7 +198,7 @@ export function ClassicSite({ contacts = [], onView, nate, slowNotice = false })
 
     </main>
     <footer className="cl-foot">
-        <span className="cl-foot-id"><b>Sameer Palkar</b><span>software engineer · <AnimatePresence mode="wait" initial={false}><motion.span key={city} className="cl-city" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: .3 }}>{CITIES[city]}</motion.span></AnimatePresence></span></span>
+        <span className="cl-foot-id"><b>{PROFILE.name}</b><span>{PROFILE.role} · <AnimatePresence mode="wait" initial={false}><motion.span key={city} className="cl-city" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: .3 }}>{CITIES[city]}</motion.span></AnimatePresence></span></span>
         <div className="cl-row-btns">
           <motion.button className="cl-btn ghost" onClick={toTop} {...tap}>{Icon.up}<span>Back to top</span></motion.button>
           <motion.button className="cl-btn ghost" onClick={() => onView?.('interactive')} {...tap}>{Icon.cube}<span>Explore the 3D room</span></motion.button>
