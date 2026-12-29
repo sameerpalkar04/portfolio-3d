@@ -1535,6 +1535,10 @@ function createScene(canvas, handlers) {
     const b=paperBalls.length?paperUnder(event):null
     if(b!==tossHover){ glow(tossHover,false); glow(b,true); tossHover=b }
   }
+  // a new round (five throws done, or left alone a while): each sheet shrinks away where it lies, then pops back up
+  // in its place on the cabinet, one after another
+  const tossRespawn=(b,i=0)=>{ if(!b.base)b.base=b.mesh.scale.clone(); b.mode='vanish'; b.t=reducedMotion?10:0; b.delay=reducedMotion?0:i*.09; // (Reduce Motion: straight back, no shrink or bounce)
+    b.inBin=false; b.rim=false; b.vel.set(0,0,0); if(tossCarry===b)tossCarry=null }
   const tossHome=(b)=>{ b.mode='home'; b.t=0; b.from={pos:b.mesh.position.clone(),quat:b.mesh.quaternion.clone()}; b.inBin=false; if(tossCarry===b)tossCarry=null }
   const tossThrow=(b,vel,assist=false)=>{
     b.vel.copy(vel)
@@ -1574,7 +1578,8 @@ function createScene(canvas, handlers) {
   // arc lands wherever the pointer points, and the view holds still while you aim. Let go to throw. A quick drag
   // (moving before aiming starts) is still a look around. Phones aim a little above the finger, so the end of the
   // arc isn't hidden under it.
-  let tossCharge=null, tossSwallowUntil=0, tossAiming=false
+  let tossCharge=null, tossSwallowUntil=0, tossAiming=false, tossPlaying=false
+  const reducedMotion=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   // while aiming, Nate's dot (laptop: it follows the cursor) steps aside so the arc and the bin are all you see
   const aimClass=(on)=>document.body.classList.toggle('toss-aiming',on)
   const tossWatch=(event)=>{
@@ -1620,6 +1625,7 @@ function createScene(canvas, handlers) {
   }
   // the dotted arc
   const arcMat=new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.92,depthTest:false})
+  const ARC_OUT=new THREE.Color('#ffffff'), ARC_IN=new THREE.Color('#bdf0cc') // a pale mint when it's going in
   const ARC_MAX=140
   const arcDots=new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,6),arcMat,ARC_MAX)
   arcDots.renderOrder=10; arcDots.frustumCulled=false; arcDots.visible=false; scene.add(arcDots)
@@ -1632,8 +1638,12 @@ function createScene(canvas, handlers) {
     // past the aim point it keeps falling: into the bin down to its bottom (seen through the mesh), or to the floor,
     // so you see where it ends up
     const bp=paperBin?.position, binBottom=bp?bp.y+PAPER.r+.01:-1e9, floorTop=floorY+PAPER.r
+    let goesIn=false
     for(let i=0;i<=steps*2;i++){
       const t=T*i/steps, p=new THREE.Vector3(from.x+vel.x*t,from.y+vel.y*t-.5*g*t*t,from.z+vel.z*t)
+      // coming down through the bin's opening, by the same rule the throw itself is judged by
+      if(bp&&prev&&!goesIn&&prev.y>=bp.y+BIN.h&&p.y<bp.y+BIN.h){ const f=(prev.y-bp.y-BIN.h)/Math.max(prev.y-p.y,1e-6)
+        goesIn=Math.hypot(prev.x+(p.x-prev.x)*f-bp.x,prev.z+(p.z-prev.z)*f-bp.z)<BIN.rTop+PAPER.r*.25 }
       if(t>T){ const inside=bp&&Math.hypot(p.x-bp.x,p.z-bp.z)<BIN.rTop; if(p.y<(inside?binBottom:floorTop))break }
       if(prev)len+=p.distanceTo(prev); arcPts.push({p,len}); prev=p
     }
@@ -1646,6 +1656,7 @@ function createScene(canvas, handlers) {
       next+=.045
     }
     arcDots.count=n; arcDots.instanceMatrix.needsUpdate=true; arcDots.visible=n>0
+    arcMat.color.lerp(goesIn?ARC_IN:ARC_OUT,.3) // eases over in a few frames, no flicker at the edge
   }
 
   const tossStep=(dt)=>{
@@ -1654,17 +1665,20 @@ function createScene(canvas, handlers) {
     if(ch&&!ch.aiming&&!ch.moved&&tossCarry===ch.b&&performance.now()-ch.t0>ch.hold){ ch.aiming=true; tossAiming=true; aimClass(true); if(ch.touch)navigator.vibrate?.(8); state.yaw=ch.was.yaw; state.pitch=ch.was.pitch }
     if(ch&&ch.aiming)tossActiveAt=performance.now()
     if(ch&&ch.aiming&&tossCarry===ch.b){ const aim=aimSolve(ch.ndc); drawArc(aim);  }
-    else if(arcDots.visible)arcDots.visible=false
+    else if(arcDots.visible){ arcDots.visible=false; arcMat.color.copy(ARC_OUT) }
     let busy=!!tossCarry
     for(const b of paperBalls){
       const m=b.mesh
       if(b.mode==='held'){
-        busy=true; b.t=Math.min(1,b.t+dt/.22)
-        // in hand: low and to the right, like a real throwing hand, so it never covers what you're aiming at
-        const aim=tossAim||{x:0,y:-.2}
-        const want=camera.localToWorld(tv.set(.13+aim.x*.04,-.13+aim.y*.03,-.42))
-        m.position.lerpVectors(b.from.pos,want,b.t<1?1-Math.pow(1-b.t,3):1); if(b.t>=1)m.position.copy(want)
-        m.rotation.y+=dt*.6
+        busy=true; b.t=Math.min(1,b.t+dt/.22); m.rotation.y+=dt*.6 // (placed in the hand by tossFollow, once the view has moved)
+      }else if(b.mode==='vanish'){
+        busy=true; b.t+=dt; const k=Math.min(1,b.t/.28); m.scale.copy(b.base).multiplyScalar(Math.max(.001,1-k*k))
+        if(k>=1){ m.position.copy(b.rest.pos); m.quaternion.copy(b.rest.quat); m.scale.copy(b.base).multiplyScalar(.001); b.mode='appear'; b.t=-b.delay-.15 }
+      }else if(b.mode==='appear'){
+        busy=true; b.t+=reducedMotion?10:dt; const k=THREE.MathUtils.clamp(b.t/.34,0,1)
+        // a small overshoot, like it was just set down
+        const e=k<1?1+2.2*Math.pow(k-1,3)+1.2*Math.pow(k-1,2):1
+        m.scale.copy(b.base).multiplyScalar(Math.max(.001,e)); if(k>=1){ m.scale.copy(b.base); b.mode='rest' }
       }else if(b.mode==='home'){
         busy=true; b.t=Math.min(1,b.t+dt/.8); const e=b.t<.5?4*b.t**3:1-Math.pow(-2*b.t+2,3)/2
         m.position.lerpVectors(b.from.pos,b.rest.pos,e); m.position.y+=Math.sin(Math.PI*e)*.18
@@ -1714,18 +1728,32 @@ function createScene(canvas, handlers) {
     }
     // 30 s without touching the paper (picking it up, aiming, throwing): the round ends quietly. The score goes, and
     // the paper goes back to the cabinet for next time.
-    if(!tossDoneAt&&(tossThrows>0||tossCarry)&&!paperBalls.some((x)=>x.mode==='fly'||x.mode==='home')&&performance.now()-tossActiveAt>30000){
+    if(!tossDoneAt&&(tossThrows>0||tossCarry)&&!paperBalls.some((x)=>x.mode==='fly'||x.mode==='home'||x.mode==='vanish'||x.mode==='appear')&&performance.now()-tossActiveAt>30000){
       tossThrows=0; tossMade=0; tossGreeted=false
-      paperBalls.forEach((x)=>{ if(x.mode!=='rest')tossHome(x) })
+      paperBalls.filter((x)=>x.mode!=='rest').forEach((x,i)=>tossRespawn(x,i))
       window.dispatchEvent(new CustomEvent('paper-score',{detail:{reset:true}}))
     }
     // five throws: the score, then all the paper goes back to the cabinet
     if(tossDoneAt){
       const since=performance.now()-tossDoneAt
       if(since>900&&tossThrows>=5){ tossSay({done:true,count:tossMade,throws:tossThrows}); tossThrows=-1 }
-      if(since>4200){ tossDoneAt=0; tossThrows=0; tossMade=0; tossGreeted=false; paperBalls.forEach((x)=>{ if(x.mode!=='rest')tossHome(x) }); window.dispatchEvent(new CustomEvent('paper-score',{detail:{reset:true}})) }
+      if(since>4200){ tossDoneAt=0; tossThrows=0; tossMade=0; tossGreeted=false; paperBalls.filter((x)=>x.mode!=='rest').forEach((x,i)=>tossRespawn(x,i)); window.dispatchEvent(new CustomEvent('paper-score',{detail:{reset:true}})) }
     }
+    // while a game is on (from picking up the first sheet until the round resets), the room's "Interact with…" cues
+    // stay out of the way; close-ups keep theirs
+    const playing=!state.system&&(!!tossCarry||tossThrows!==0||!!tossDoneAt||paperBalls.some((x)=>x.mode==='fly'||x.mode==='held'))
+    if(playing!==tossPlaying){ tossPlaying=playing; document.body.classList.toggle('toss-playing',playing) }
     return busy
+  }
+  // the paper in hand: placed after the camera has moved this frame, so it stays put in the view while you turn
+  // (placed before, it trailed the view by a frame and shook as you panned)
+  const tossFollow=()=>{
+    if(!tossCarry||tossCarry.mode!=='held')return
+    const b=tossCarry, m=b.mesh; camera.updateMatrixWorld()
+    // in hand: low and to the right, like a real throwing hand, so it never covers what you're aiming at
+    const aim=tossAim||{x:0,y:-.2}
+    const want=camera.localToWorld(tv.set(.13+aim.x*.04,-.13+aim.y*.03,-.42))
+    m.position.lerpVectors(b.from.pos,want,b.t<1?1-Math.pow(1-b.t,3):1); if(b.t>=1)m.position.copy(want)
   }
   const tapOpen=(event)=>{
     const spot=state.hotspot; if(!spot||state.system||state.allowOpen===false)return
@@ -1946,6 +1974,7 @@ function createScene(canvas, handlers) {
     arrived=false
     if(active!==state.hotspot){state.hotspot=active;state.nearby=!!active;handlers.onHotspot?.(active?active.id:null);handlers.onNearby?.(!!active)}
     camera.position.set(state.x,roomBounds?floorY+EYE_HEIGHT:EYE_HEIGHT,state.z);camera.rotation.set(state.pitch,state.yaw,0)
+    tossFollow()
     if(focus){
       const slow=focus.to.pivot?1.3:1 // the aimed glide (speaker) takes a little longer so it reads as one smooth move
       focus.t=Math.min(1,focus.t+dt/((focus.phase==='in'?(SNAPPY?.85:.95):(SNAPPY?.65:.72))*slow))
@@ -2149,7 +2178,7 @@ function createScene(canvas, handlers) {
       return {left:x0,top:y0,width:x1-x0,height:y1-y0,bodyLeft:bx0,bodyRight:bx1,bodyTop:by0,bodyBottom:by1,rotated:sideways()}
     },
     goToSpot(index){if(!spots[index])return;const spot=nearestFree(spots[index].x,spots[index].z);state.x=spot.x;state.z=spot.z;const target=index===3?spots[0]:desk;state.yaw=target?Math.atan2(-(target.x-state.x),-(target.z-state.z)):-Math.PI/2;state.pitch=0},
-    dispose(){disposed=true;document.body.classList.remove('toss-aiming');mgr.itemStart=prevStart;mgr.itemEnd=prevEnd;cancelAnimationFrame(frame);['pointerdown','keydown','wheel','touchmove'].forEach((e)=>window.removeEventListener(e,poke));window.removeEventListener('pointermove',pokeMove);observer.disconnect();window.removeEventListener('keydown',onDown);window.removeEventListener('keyup',onUp);window.removeEventListener('blur',clearKeys);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointermove',hoverCert);canvas.removeEventListener('pointermove',hoverSpot);canvas.removeEventListener('pointermove',hoverPaper);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointercancel',pointerUp);canvas.removeEventListener('wheel',onWheel);scene.traverse((object)=>{object.geometry?.dispose();if(Array.isArray(object.material))object.material.forEach((m)=>m.dispose());else object.material?.dispose()});groundMaterial?.map?.dispose();wallTexture.dispose();wallSource.dispose();floorTexture.dispose();cabinetTexture.dispose();doorTexture.dispose();desktopTexture.userData.dispose?.();desktopTexture.dispose();exteriorTexture.dispose();renderer.dispose()},
+    dispose(){disposed=true;document.body.classList.remove('toss-aiming','toss-playing');mgr.itemStart=prevStart;mgr.itemEnd=prevEnd;cancelAnimationFrame(frame);['pointerdown','keydown','wheel','touchmove'].forEach((e)=>window.removeEventListener(e,poke));window.removeEventListener('pointermove',pokeMove);observer.disconnect();window.removeEventListener('keydown',onDown);window.removeEventListener('keyup',onUp);window.removeEventListener('blur',clearKeys);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointermove',hoverCert);canvas.removeEventListener('pointermove',hoverSpot);canvas.removeEventListener('pointermove',hoverPaper);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointercancel',pointerUp);canvas.removeEventListener('wheel',onWheel);scene.traverse((object)=>{object.geometry?.dispose();if(Array.isArray(object.material))object.material.forEach((m)=>m.dispose());else object.material?.dispose()});groundMaterial?.map?.dispose();wallTexture.dispose();wallSource.dispose();floorTexture.dispose();cabinetTexture.dispose();doorTexture.dispose();desktopTexture.userData.dispose?.();desktopTexture.dispose();exteriorTexture.dispose();renderer.dispose()},
   }
 }
 

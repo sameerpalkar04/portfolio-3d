@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import OfficeScene from './OfficeScene'
@@ -449,13 +449,43 @@ function pickSpot(w, h, cands, rs, bottom = 0) {
 }
 // laptop: the answer box grows wider (not taller) with the answer, so it never needs to scroll
 const boxWidth = (t = '') => Math.min(window.innerWidth - 32, t.length < 120 ? 320 : t.length < 260 ? 400 : t.length < 420 ? 480 : 560)
-function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null }) {
+// where the press-and-hold ring goes: a little above the finger, so the finger doesn't cover it; near the top of the
+// screen, beside it instead (on the side with more room)
+const holdSpot = (h) => {
+  const top = h.y - 86 - 40 // the ring's middle 86px above the finger
+  if (top >= 8) return { left: h.x - 40, top }
+  return { left: h.x + (h.x < window.innerWidth / 2 ? 78 : -78) - 40, top: Math.max(8, h.y - 40) }
+}
+// one motion language for Nate and the bar: everything that slides uses the iPhone keyboard's own curve and pace, so
+// the keyboard, his box and the menus move as one; with Reduce Motion on, things fade instead of travelling
+const GLIDE_EASE = 'cubic-bezier(.38,.7,.125,1)', GLIDE_MS = 360
+const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+// Nate's text boxes. On phones the keyboard's actual text box sits, invisible, along the very top of the screen,
+// where the keyboard can never cover it: so Safari has no reason to scroll the page up when the keyboard opens (that
+// was the whole site jumping up and back). The box you see shows what's typed, with a caret, and slides up to sit
+// just above the keyboard. Laptops get a plain text box.
+function TypeField({ inputRef, value, onChange, placeholder, label, readOnly, onEnter, touch }) {
+  const id = useId(), shown = useRef(null), [focused, setFocused] = useState(false)
+  useLayoutEffect(() => { const el = shown.current; if (el) el.scrollLeft = el.scrollWidth }, [value, focused])
+  if (!touch) return <input ref={inputRef} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={label} enterKeyHint="send" autoComplete="off" readOnly={readOnly}/>
+  return <>
+    {createPortal(<input id={id} ref={inputRef} className="kb-proxy" value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} enterKeyHint="send" autoComplete="off" readOnly={readOnly}
+      onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onEnter() } }}/>, document.body)}
+    <span ref={shown} className={`kb-shown${focused ? ' is-focused' : ''}`} aria-hidden="true" onPointerDown={(e) => { e.preventDefault(); inputRef.current?.focus({ preventScroll: true }) }}>
+      {value ? <><span>{value}</span><i className="kb-caret"/></> : <><i className="kb-caret"/><span className="kb-ph">{placeholder}</span></>}
+    </span>
+  </>
+}
+
+function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, onHelloLock }) {
   const touch = isTouch()
   const closeUpRef = useRef(closeUp); closeUpRef.current = closeUp
   const dot = useRef(null), mouse = useRef({ x: -100, y: -100, seen: false }), pos = useRef(null)
   const input = useRef(null), boxRef = useRef(null), pillRef = useRef(null), root = useRef(null)
   const [mode, setMode] = useState('idle') // idle | hello (once, after the walkthrough) | bubble (phones: popped up where you held) | ask | busy | answer | guide (how-to steps)
   const [bub, setBub] = useState(null) // phones: where the bubble sits
+  const fromBub = useRef(null), folding = useRef(false) // the box growing out of / folding into the bubble
   const [text, setText] = useState('')
   const [at, setAt] = useState(null) // where the pill sits (laptop: by the cursor; phones: above the keyboard / bar)
   const [ans, setAns] = useState(null) // { q, text, links, error, ring: {x, y, r} | null, anchor: {x, y} }
@@ -475,7 +505,11 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null }
   // after Start exploring: he floats up once, says how to call him, and goes after 3 s
   const helloRef = useRef(null)
   // while his end-of-walkthrough "Need me? Press N" is up, the room doesn't walk (arrow keys / WASD)
-  useEffect(() => { const on = mode === 'hello' && hello?.kind === 'end'; document.body.classList.toggle('nate-hello-lock', on); return () => document.body.classList.remove('nate-hello-lock') }, [mode, hello])
+  // the "Need me?" hello after the walkthrough: until it's gone, the site isn't open yet (no walking, the bar greyed out)
+  const lockRef = useRef(onHelloLock); lockRef.current = onHelloLock
+  const lockOn = useRef(false)
+  // (it only reports the change: the site locks the bar itself from Start exploring until this hello first shows)
+  useEffect(() => { const on = mode === 'hello' && hello?.kind === 'end'; if (on !== lockOn.current) { lockOn.current = on; lockRef.current?.(on) } document.body.classList.toggle('nate-hello-lock', on); return () => document.body.classList.remove('nate-hello-lock') }, [mode, hello])
   // a game comment by the bin always comes up from below it; the hellos come from the top on phones
   const helloFromTop = touch && !(hello?.kind === 'say' && hello?.at)
   const [helloAt, setHelloAt] = useState(null)
@@ -483,7 +517,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null }
     if (!hello?.n) return undefined
     if (hello.kind === 'say' && modeRef.current !== 'idle' && modeRef.current !== 'hello') return undefined // he's busy talking with you
     setHelloAt(null); setMode('hello')
-    const t = window.setTimeout(() => setMode((m) => (m === 'hello' ? 'idle' : m)), hello.kind === 'start' ? 3800 : hello.kind === 'say' ? (hello.ms || (hello.long ? 5000 : 4500)) : 3600)
+    const t = window.setTimeout(() => setMode((m) => (m === 'hello' ? 'idle' : m)), hello.kind === 'start' ? 3800 : hello.kind === 'say' ? (hello.ms || (hello.long ? 5000 : 4500)) : touch ? 5600 : 3600)
     return () => window.clearTimeout(t)
   }, [hello])
 
@@ -539,9 +573,13 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null }
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   }, [open, close])
   // laptop: a click anywhere outside him closes him, like Esc (phones: a tap doesn't; pressing and holding again does)
+  const helloNow = useRef(hello); helloNow.current = hello
   useEffect(() => {
     if (mode === 'idle' || touch) return undefined
-    const down = (e) => { if (!e.target?.closest?.('.nate-pill-wrap, .nate-box, .nate-bubble') && !guideEl.current?.contains(e.target)) close() }
+    const down = (e) => {
+      if (modeRef.current === 'hello' && helloNow.current?.sticky) return // the paper-toss how-to stays put while you click to turn and aim
+      if (!e.target?.closest?.('.nate-pill-wrap, .nate-box, .nate-bubble') && !guideEl.current?.contains(e.target)) close()
+    }
     window.addEventListener('pointerdown', down, true)
     return () => window.removeEventListener('pointerdown', down, true)
   }, [mode, close, touch])
@@ -578,11 +616,11 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null }
         // he's already up: holding again sends him away
         if (modeRef.current !== 'idle') { t = 0; start = null; setHold(null); navigator.vibrate?.(8); close(); return }
         // he pops up as a small bubble just above the finger, somewhere that covers none of the site's UI
-        const f = s0, S = 52, best = pickSpot(S, S, [
-          { x: f.x - S / 2, y: f.y - S - 34 }, { x: f.x - S - 30, y: f.y - S - 20 }, { x: f.x + 30, y: f.y - S - 20 },
+        const f = s0, S = 52, ring = holdSpot(f), rc = { x: ring.left + 40, y: ring.top + 40 }, best = pickSpot(S, S, [
+          { x: rc.x - S / 2, y: rc.y - S / 2 }, { x: f.x - S / 2, y: f.y - S - 34 }, { x: f.x - S - 30, y: f.y - S - 20 }, { x: f.x + 30, y: f.y - S - 20 },
           { x: f.x - S - 34, y: f.y - S / 2 }, { x: f.x + 34, y: f.y - S / 2 }, { x: f.x - S / 2, y: f.y + 34 },
         ], uiRects())
-        t = 0; start = null; setHold(null); navigator.vibrate?.(12); setAns(null); setText(''); setBub({ x: best.x, y: best.y, fx: f.x - best.x - S / 2, fy: f.y - best.y - S / 2 }); setMode('bubble')
+        t = 0; start = null; setHold(null); navigator.vibrate?.(12); setAns(null); setText(''); setBub({ x: best.x, y: best.y, fx: rc.x - best.x - S / 2, fy: rc.y - best.y - S / 2 }); setMode('bubble')
       }, HOLD_MS)
     }
     // the room: after the 3D scene has had its say (a press on the paper is the paper's, not Nate's)
@@ -609,19 +647,15 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null }
   }, [touch, locked, close])
   useEffect(() => { if (!tapHint) return undefined; const t = window.setTimeout(() => setTapHint(null), 1800); return () => window.clearTimeout(t) }, [tapHint])
   useEffect(() => { if (mode === 'idle') setTapHint(null) }, [mode])
-  // phones: the keyboard slides up over the site (the bar goes behind it) and Nate slides up with it, sitting just
-  // above it. The page itself stays put: if the browser nudges it up to show the box being typed in, it goes back
-  // (Nate is already above the keyboard by then, so there's nothing for the browser to reveal).
+  // phones: the keyboard slides up over the site (the bar goes behind it) and Nate's box slides up with it, sitting
+  // just above it. kb is how far up from the bottom the keyboard reaches: measured as where the visible part of the
+  // screen ends, so it's right however the browser sizes its viewports.
   useEffect(() => {
     const vv = window.visualViewport; if (!touch || !vv) return undefined
-    const back = () => { if (window.scrollY || vv.offsetTop > 0) window.scrollTo(0, 0) }
     const on = () => {
-      // only a real keyboard counts: something is being typed into, the page isn't pinch-zoomed, and it covers a fair
-      // bit of the screen (a browser bar changing size isn't a keyboard)
       const typing = !!document.activeElement?.matches?.('input,textarea,[contenteditable="true"]')
-      const k = Math.round(window.innerHeight - vv.height)
+      const k = Math.round(window.innerHeight - (vv.offsetTop + vv.height))
       setKb(typing && Math.abs((vv.scale || 1) - 1) < .02 && k > 120 ? k : 0)
-      if (Math.abs((vv.scale || 1) - 1) < .02) back()
     }
     const later = () => window.setTimeout(on, 60)
     on(); vv.addEventListener('resize', on); vv.addEventListener('scroll', on)
@@ -827,8 +861,10 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null }
         if (!hit.length) break
         y = Math.min(...hit.map((r) => r.top)) - 10 - h
       }
-      const ny = Math.max(12, y)
-      if (!at || Math.abs(at.y - ny) > 1) setAt({ x, y: ny }) // (it glides there: see pillStyle)
+      if (folding.current) return // (shrinking back into the bubble: stay exactly where he is)
+      const ny = Math.max(12, y), nb = Math.round(H - ny - h) // held by its bottom edge, so a change in height (the
+      // questions leaving) grows or shrinks it upward and the text box itself never moves
+      if (!at || Math.abs(at.b - nb) > 1) setAt({ x, y: ny, b: nb }) // (it glides there: see pillStyle)
       return
     }
     if (at || moved.current) return // placed once when he opens; it stays put while you type and he thinks
@@ -884,23 +920,72 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null }
     return () => window.clearInterval(t)
   }, [mode, touch, kb])
 
+  // folding back: the box closes in to a circle around his face, then the bubble takes over in that very spot
+  const fold = useCallback(() => {
+    const el = pillRef.current, face = el?.querySelector('.nate-face')?.getBoundingClientRect(), box = el?.getBoundingClientRect()
+    input.current?.blur()
+    if (!el || !face || !face.width) { setMode('bubble'); return }
+    const cx = face.left + face.width / 2, cy = face.top + face.height / 2
+    setBub({ x: Math.round(cx - 26), y: Math.round(cy - 26), fx: 0, fy: 0, quiet: true })
+    if (reducedMotion()) { setMode('bubble'); return }
+    folding.current = true
+    const ox = cx - box.left, oy = cy - box.top, R = Math.hypot(Math.max(ox, box.width - ox), Math.max(oy, box.height - oy)) + 8
+    const a = el.animate([{ clipPath: `circle(${R}px at ${ox}px ${oy}px)` }, { clipPath: `circle(26px at ${ox}px ${oy}px)` }], { duration: 380, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' })
+    a.onfinish = () => { folding.current = false; setMode((m) => (m === 'ask' ? 'bubble' : m)) }
+  }, [])
+  // phones: open but left alone for 10 s (nothing typed), the box folds back into the bubble, right where his face
+  // was in it; whatever was typed stays for when you tap him again
+  useEffect(() => {
+    if (!touch || mode !== 'ask') return undefined
+    const t = window.setTimeout(fold, 10000)
+    return () => window.clearTimeout(t)
+  }, [touch, mode, text, fold])
+  // phones: a menu opening or closing under him (Work, Life, Settings…): he moves at once, not on the next check
+  useEffect(() => {
+    if (!touch || (mode !== 'ask' && mode !== 'busy')) return undefined
+    let raf = 0
+    const mo = new MutationObserver((list) => {
+      const panel = (n) => n.nodeType === 1 && (n.matches?.('.bar-panel') || n.querySelector?.('.bar-panel'))
+      if (list.some((m) => [...m.addedNodes, ...m.removedNodes].some(panel))) { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setTick((n) => n + 1)) }
+    })
+    mo.observe(document.body, { childList: true, subtree: true })
+    return () => { mo.disconnect(); cancelAnimationFrame(raf) }
+  }, [touch, mode])
+  // the box growing out of the bubble: once it's placed, it starts as a bubble-sized circle around his face, sitting
+  // where the bubble was, and opens out to the full box as it travels to its spot
+  useLayoutEffect(() => {
+    const from = fromBub.current, el = pillRef.current
+    if (!touch || !from || !at || (mode !== 'ask' && mode !== 'busy') || !el) return
+    fromBub.current = null
+    const face = el.querySelector('.nate-face')?.getBoundingClientRect(), box = el.getBoundingClientRect()
+    if (!face || !face.width) return
+    if (reducedMotion()) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 }); return }
+    const ox = face.left + face.width / 2 - box.left, oy = face.top + face.height / 2 - box.top
+    const R = Math.hypot(Math.max(ox, box.width - ox), Math.max(oy, box.height - oy)) + 8
+    el.animate([
+      { transform: `translate(${from.x - (box.left + ox)}px, ${from.y - (box.top + oy)}px)`, clipPath: `circle(26px at ${ox}px ${oy}px)` },
+      { transform: 'translate(0, 0)', clipPath: `circle(${R}px at ${ox}px ${oy}px)` },
+    ], { duration: 440, easing: GLIDE_EASE })
+  }, [at, mode, touch])
   // once placed, any later move (a cue comes or goes, the keyboard opens or closes) glides instead of jumping
   const placed = useRef(false)
   useEffect(() => { placed.current = !!at }, [at])
   useEffect(() => { boxGlide.current = !!boxAt }, [boxAt])
-  const glide = placed.current && at && !dragging ? 'top .38s cubic-bezier(.2,.8,.2,1), left .38s cubic-bezier(.2,.8,.2,1)' : 'none'
-  const pillStyle = at ? (touch ? { left: 12, right: 12, top: at.y, transition: glide } : { left: at.x, top: at.y, transition: glide }) : { left: -9999, top: 0, ...(touch ? { width: 'calc(100vw - 24px)' } : {}) }
+  const glide = !placed.current || !at || dragging || reducedMotion() ? 'none' : touch ? `bottom ${GLIDE_MS}ms ${GLIDE_EASE}` : 'top .38s cubic-bezier(.2,.8,.2,1), left .38s cubic-bezier(.2,.8,.2,1)'
+  const pillStyle = at ? (touch ? { left: 12, right: 12, bottom: at.b, top: 'auto', transition: glide } : { left: at.x, top: at.y, transition: glide }) : { left: -9999, top: 0, ...(touch ? { width: 'calc(100vw - 24px)' } : {}) }
   return <div ref={root} className={`nate-buddy${touch ? ' is-touch' : ''}`}>
-    <AnimatePresence>{mode === 'bubble' && bub && <motion.button key="bubble" className={`nate-bubble${dragging ? ' is-dragging' : ''}`} style={{ left: bub.x, top: bub.y }} aria-label="Ask Nate (drag to move)"
-      onPointerDown={(e) => drag(e, { x: bub.x, y: bub.y }, { w: 52, h: 52 }, (p) => setBub((b) => ({ ...b, ...p })), () => { tapAt.current = performance.now(); setAt(null); setMode('ask') })}
+    <AnimatePresence custom={!!fromBub.current}>{mode === 'bubble' && bub && <motion.button key="bubble" className={`nate-bubble${dragging ? ' is-dragging' : ''}`} style={{ left: bub.x, top: bub.y }} aria-label="Ask Nate (drag to move)"
+      onPointerDown={(e) => drag(e, { x: bub.x, y: bub.y }, { w: 52, h: 52 }, (p) => setBub((b) => ({ ...b, ...p })), () => { tapAt.current = performance.now(); fromBub.current = { x: bub.x + 26, y: bub.y + 26 }; setAt(null); setMode('ask') })}
       // (a plain click, from a screen reader say, opens it too; not the click that ends a drag or follows a tap)
-      onClick={() => { const now = performance.now(); if (now - dragEndAt.current < 400 || now - tapAt.current < 400) return; setAt(null); setMode('ask') }}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setAt(null); setMode('ask') } }}
+      onClick={() => { const now = performance.now(); if (now - dragEndAt.current < 400 || now - tapAt.current < 400) return; fromBub.current = { x: bub.x + 26, y: bub.y + 26 }; setAt(null); setMode('ask') }}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fromBub.current = { x: bub.x + 26, y: bub.y + 26 }; setAt(null); setMode('ask') } }}
       // a droplet: it beads up under the finger, rises, swells past its size and settles with a soft wobble
-      initial={{ opacity: 0, x: bub.fx, y: bub.fy, scaleX: .18, scaleY: .18 }}
-      animate={{ opacity: [0, 1, 1, 1, 1], x: [bub.fx, bub.fx * .35, 0, 0, 0], y: [bub.fy, bub.fy * .35, 0, 0, 0], scaleX: [.18, .62, 1.14, .95, 1], scaleY: [.18, .8, .88, 1.04, 1] }}
-      exit={{ opacity: 0, scaleX: .4, scaleY: .4, transition: { duration: .22, ease: [.4, 0, 1, 1] } }}
-      transition={{ duration: .78, times: [0, .32, .6, .8, 1], ease: [.22, .9, .3, 1] }}>
+      // (folded back from the box: it's simply there, the box having closed in to it; Reduce Motion: a fade)
+      initial={bub.quiet ? false : reducedMotion() ? { opacity: 0 } : { opacity: 0, x: bub.fx, y: bub.fy, scaleX: .18, scaleY: .18 }}
+      animate={bub.quiet || reducedMotion() ? { opacity: 1, x: 0, y: 0, scaleX: 1, scaleY: 1 } : { opacity: [0, 1, 1, 1, 1], x: [bub.fx, bub.fx * .35, 0, 0, 0], y: [bub.fy, bub.fy * .35, 0, 0, 0], scaleX: [.18, .62, 1.14, .95, 1], scaleY: [.18, .8, .88, 1.04, 1] }}
+      // opening: the box grows out of it right here, so it hands over at once; sent away: it shrinks off
+      variants={{ gone: (handover) => (handover ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, scaleX: .4, scaleY: .4, transition: { duration: .22, ease: [.4, 0, 1, 1] } }) }} exit="gone"
+      transition={bub.quiet || reducedMotion() ? { duration: .18 } : { duration: .78, times: [0, .32, .6, .8, 1], ease: [.22, .9, .3, 1] }}>
       <span className="nate-face is-bubble"><AiIcon size={28}/></span>
     </motion.button>}</AnimatePresence>
     <AnimatePresence>{tapHint && <motion.span key={tapHint.k} className="nate-taphint" style={{ left: tapHint.x, top: tapHint.y }} role="status"
@@ -938,19 +1023,19 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null }
       </div>
     </motion.div>}</AnimatePresence>
     <span ref={dot} className="nate-dot" aria-hidden="true"/>
-    <AnimatePresence>{hold && <motion.svg key={hold.k} className="nate-hold" style={{ left: hold.x - 40, top: hold.y - 40 }} viewBox="0 0 80 80" width="80" height="80" aria-hidden="true"
+    <AnimatePresence>{hold && <motion.svg key={hold.k} className="nate-hold" style={holdSpot(hold)} viewBox="0 0 80 80" width="80" height="80" aria-hidden="true"
       initial={{ opacity: 0, scale: .8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: .15 }}>
       <circle cx="40" cy="40" r="26" className="nate-hold-touch"/><circle cx="40" cy="40" r="34" className="nate-hold-track"/>
       <circle cx="40" cy="40" r="34" className="nate-hold-fill" style={{ animationDuration: `${HOLD_MS}ms` }}/>
     </motion.svg>}</AnimatePresence>
     <AnimatePresence>{(mode === 'ask' || mode === 'busy') && <motion.form key="pill" ref={pillRef} className={`nate-pill-wrap${!touch ? ' is-draggable' : ''}${dragging ? ' is-dragging' : ''}`} style={pillStyle}
       onPointerDown={touch ? undefined : (e) => { if (!at || e.target.closest('input, button')) return; drag(e, at, { w: e.currentTarget.offsetWidth, h: e.currentTarget.offsetHeight }, (p) => { moved.current = true; setAt(p) }, null, () => input.current?.focus()) }} onSubmit={(e) => { e.preventDefault(); send() }}
-      initial={{ opacity: 0, scale: .94, y: 6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: .96, transition: { duration: .12 } }} transition={{ duration: .2, ease: [.2, .8, .2, 1] }}>
-      {touch && chips && <div className="nate-chips-row">{ctx && <span className="nate-ctx">{ctx.label}</span>}{asks.slice(0, 2).map((q) => <button key={q} type="button" onClick={() => send(q)}>{q}</button>)}</div>}
+      initial={touch ? false : { opacity: 0, scale: .94, y: 6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={touch && bub?.quiet ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, scale: .96, transition: { duration: .12 } }} transition={{ duration: .2, ease: [.2, .8, .2, 1] }}>
+      <AnimatePresence initial={false}>{touch && chips && <motion.div key="chips" className="nate-chips-row" exit={reducedMotion() ? { opacity: 0, transition: { duration: .12 } } : { opacity: 0, y: 8, height: 0, marginBottom: -10, transition: { duration: .22, ease: [.4, 0, .2, 1] } }}>{ctx && <span className="nate-ctx">{ctx.label}</span>}{asks.slice(0, 2).map((q) => <button key={q} type="button" onClick={() => send(q)}>{q}</button>)}</motion.div>}</AnimatePresence>
       {!touch && <span className="nate-exit">Press N or Esc to exit</span>}
       <label className="nate-pill">
         <span className="nate-face is-big"><AiIcon size={touch ? 26 : 22}/></span>
-        <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder={ctx ? 'Ask about this…' : 'Ask Nate anything…'} aria-label="Ask Nate" enterKeyHint="send" autoComplete="off" readOnly={mode === 'busy'}/>
+        <TypeField touch={touch} inputRef={input} value={text} onChange={setText} placeholder={ctx ? 'Ask about this…' : 'Ask Nate anything…'} label="Ask Nate" readOnly={mode === 'busy'} onEnter={() => send()}/>
         {mode === 'busy'
           ? <span className="nate-typing" aria-label="Nate is thinking"><i/><i/><i/></span>
           : <>
@@ -958,7 +1043,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null }
               ? <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
               : <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 10l-5 5 5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg>}</button></>}
       </label>
-      {!touch && chips && <div className="nate-chips-row">{ctx && <span className="nate-ctx">{ctx.label}</span>}{asks.map((q) => <button key={q} type="button" onClick={() => send(q)}>{q}</button>)}</div>}
+      <AnimatePresence initial={false}>{!touch && chips && <motion.div key="chips" className="nate-chips-row" exit={reducedMotion() ? { opacity: 0, transition: { duration: .12 } } : { opacity: 0, y: -6, height: 0, marginTop: -10, transition: { duration: .2, ease: [.4, 0, .2, 1] } }}>{ctx && <span className="nate-ctx">{ctx.label}</span>}{asks.map((q) => <button key={q} type="button" onClick={() => send(q)}>{q}</button>)}</motion.div>}</AnimatePresence>
     </motion.form>}</AnimatePresence>
     {mode === 'answer' && ans?.ring && <HandLoop x={ans.ring.x - ans.ring.r} y={ans.ring.y - ans.ring.r} w={ans.ring.r * 2} h={ans.ring.r * 2} pad={4} color="#e2673f" drawKey={Math.round(ans.ring.x + ans.ring.y)} delay={.2}/>}
     <AnimatePresence>{mode === 'answer' && ans && <motion.div key="box" ref={boxRef} className={`nate-box${ans.error ? ' is-error' : ''}`} role="status" aria-live="polite"
@@ -968,7 +1053,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null }
       <span className="nate-box-head"><span className="nate-face"><AiIcon size={13}/></span><b>Nate</b>{ans.q && <small>· you asked “{ans.q.length > 42 ? ans.q.slice(0, 40) + '…' : ans.q}”</small>}<button type="button" className="nate-x" onClick={close} aria-label="Close Nate" title="Close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
       <p>{ans.text}</p>
       <form className="nate-follow" onSubmit={(e) => { e.preventDefault(); sendFollow() }}>
-        <input ref={followRef} value={follow} onChange={(e) => setFollow(e.target.value)} placeholder={followBusy ? 'Thinking…' : 'Ask a follow-up…'} aria-label="Ask Nate a follow-up" enterKeyHint="send" autoComplete="off" readOnly={followBusy}/>
+        <TypeField touch={touch} inputRef={followRef} value={follow} onChange={setFollow} placeholder={followBusy ? 'Thinking…' : 'Ask a follow-up…'} label="Ask Nate a follow-up" readOnly={followBusy} onEnter={() => sendFollow()}/>
         {followBusy
           ? <span className="nate-typing" aria-label="Nate is thinking"><i/><i/><i/></span>
           : <button type="submit" className="nate-send" disabled={!follow.trim()} aria-label="Send"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>}
@@ -1006,6 +1091,7 @@ function FunPanel({ onGo, hotspot, preview = false }) {
   </div>
 }
 const BAR_FOLD = 900 // px: below this the laptop bar folds the five shortcuts into Work (keeps clear of Nate)
+let panelWaitT = 0 // (a menu waiting for Nate to move: see toggle)
 function BottomBar({ hour, auto, onHour, onAuto, hotspot: hotspotNow, onGo: goNow, onOpen, interacting, onBack, locked, spotsLocked = locked, workLocked = spotsLocked, playLocked = spotsLocked, teach, showDisco, disco, onDisco, buttonsMode, moveMode, onMoveMode, onView }) {
   // picking a place from the bar: until the camera gets there, the bar shows that place (not whatever
   // the camera sweeps past on the way), so only the button you chose turns black
@@ -1023,12 +1109,33 @@ function BottomBar({ hour, auto, onHour, onAuto, hotspot: hotspotNow, onGo: goNo
   useEffect(() => { if (!narrow && panel === 'work') setPanel(null) }, [narrow, panel])
   useEffect(() => {
     if (!panel) return undefined
-    const close = (e) => { if (!(ref.current?.contains(e.target) || e.target.closest?.('.hud-dock'))) setPanel(null) }
-    const esc = (e) => { if (e.key === 'Escape') setPanel(null) }
+    const close = (e) => { if (!(ref.current?.contains(e.target) || e.target.closest?.('.hud-dock'))) shut() }
+    const esc = (e) => { if (e.key === 'Escape') shut() }
     window.addEventListener('pointerdown', close); window.addEventListener('keydown', esc)
     return () => { window.removeEventListener('pointerdown', close); window.removeEventListener('keydown', esc) }
   }, [panel])
-  const toggle = (name) => setPanel((p) => (p === name ? null : name))
+  // closing a menu: it fades out first (Nate, if he's above it, then glides back down)
+  const panelNow = useRef(panel); panelNow.current = panel
+  const shut = () => {
+    if (!panelNow.current) return
+    const b = document.body.classList
+    window.clearTimeout(panelWaitT); b.remove('panel-wait', 'panel-reveal')
+    if (reducedMotion()) { setPanel(null); return }
+    b.add('panel-out')
+    panelWaitT = window.setTimeout(() => { setPanel(null); b.remove('panel-out') }, 150)
+  }
+  const toggle = (name) => {
+    const opening = panel !== name
+    if (!opening) { shut(); return }
+    const b = document.body.classList; b.remove('panel-out')
+    // phones, with Nate's box open: the menu is laid out but unseen while he glides up out of its way; it starts
+    // fading in as he settles, so the two read as one movement
+    if (isTouch() && b.contains('nate-open') && !reducedMotion()) {
+      b.remove('panel-reveal'); b.add('panel-wait')
+      window.clearTimeout(panelWaitT); panelWaitT = window.setTimeout(() => { b.remove('panel-wait'); b.add('panel-reveal'); panelWaitT = window.setTimeout(() => b.remove('panel-reveal'), 320) }, GLIDE_MS - 60)
+    }
+    setPanel(name)
+  }
   useEffect(() => { window.dispatchEvent(new CustomEvent('bar-panel', { detail: panel })) }, [panel])
   // the walkthrough's shortcut demo opens and closes panels itself
   useEffect(() => { const on = (e) => setPanel(e.detail); window.addEventListener('bar-demo', on); return () => window.removeEventListener('bar-demo', on) }, [])
@@ -1064,10 +1171,10 @@ function BottomBar({ hour, auto, onHour, onAuto, hotspot: hotspotNow, onGo: goNo
   // which tab the place you're at belongs to (it stays black while you're there)
   const atGroup = locked ? null : SPOTS.some((x) => x.id === hotspot) ? 'work' : FUN_SPOTS.some((x) => x.id === hotspot) ? 'play' : null
   if (keepOpen) return <motion.div key="onebar" ref={ref} className="hud-dock is-sheet is-buttons is-onebar" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .45, ease: [.2, .8, .2, 1] }}>
-    {panel === 'settings' && <SettingsPanel hour={hour} auto={auto} onHour={onHour} onAuto={onAuto} moveMode={moveMode} onMoveMode={(m) => { onMoveMode?.(m); setPanel(null) }} onView={(v) => { setPanel(null); onView?.(v) }}/>}
+    {panel === 'settings' && <SettingsPanel hour={hour} auto={auto} onHour={onHour} onAuto={onAuto} moveMode={moveMode} onMoveMode={(m) => { onMoveMode?.(m); shut() }} onView={(v) => { setPanel(null); onView?.(v) }}/>}
     {panel === 'help' && <HelpPanel moveMode={moveMode}/>}
-    {panel === 'work' && <PlacesPanel preview={!!teach} hotspot={locked ? null : hotspot} onGo={(id) => { setPanel(null); onGo(id) }}/>}
-    {panel === 'play' && <FunPanel preview={!!teach} hotspot={locked ? null : hotspot} onGo={(id) => { setPanel(null); onGo(id) }}/>}
+    {panel === 'work' && <PlacesPanel preview={!!teach} hotspot={locked ? null : hotspot} onGo={(id) => { shut(); onGo(id) }}/>}
+    {panel === 'play' && <FunPanel preview={!!teach} hotspot={locked ? null : hotspot} onGo={(id) => { shut(); onGo(id) }}/>}
     <div className="onebar">
       {/* INTERACT sits just above the bar and stays put; an open Work / Life / Settings card simply covers it */}
       <AnimatePresence>{here && <motion.button key="sheet-interact" className="fab-action sheet-interact" onClick={onOpen} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: .2 }}>INTERACT <Arrow/></motion.button>}</AnimatePresence>
@@ -1078,7 +1185,7 @@ function BottomBar({ hour, auto, onHour, onAuto, hotspot: hotspotNow, onGo: goNo
     </div>
   </motion.div>
   return <motion.div key="dock" ref={ref} className={`hud-dock${compact ? ' is-sheet' : ''}${keepOpen ? ' is-buttons' : ''}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .45, ease: [.2, .8, .2, 1] }}>
-    {panel === 'time' && <SettingsPanel hour={hour} auto={auto} onHour={onHour} onAuto={onAuto} controls={compact} moveMode={moveMode} onMoveMode={(m) => { onMoveMode?.(m); setPanel(null) }} onView={(v) => { setPanel(null); setOpen(false); onView?.(v) }}/>}
+    {panel === 'time' && <SettingsPanel hour={hour} auto={auto} onHour={onHour} onAuto={onAuto} controls={compact} moveMode={moveMode} onMoveMode={(m) => { onMoveMode?.(m); shut() }} onView={(v) => { setPanel(null); setOpen(false); onView?.(v) }}/>}
     {panel === 'help' && <HelpPanel moveMode={moveMode}/>}
     {panel === 'fun' && <FunPanel hotspot={locked ? null : hotspot} onGo={(id) => { setPanel(null); setOpen(false); onGo(id) }}/>}
     {panel === 'work' && <PlacesPanel hotspot={locked ? null : hotspot} onGo={(id) => { setPanel(null); setOpen(false); onGo(id) }}/>}
@@ -1141,7 +1248,7 @@ const CUES = {
 // like the other cues; the one being looked at is dark, the other grey.
 function DeskCue({ hotspot }) {
   const active = hotspot === 'achievements' ? 'achievements' : hotspot === 'projects' ? 'projects' : null
-  return <motion.div className={`look-cue cam-cue desk-cue${isTouch() ? ' is-touch' : ''}`} {...pop()}>
+  return <motion.div className={`look-cue cam-cue desk-cue spot-cue${isTouch() ? ' is-touch' : ''}`} {...pop()}>
     {[['achievements', 'Interact with the certificates', 'Look towards the wall to view achievements'], ['projects', 'Interact with the computer', 'Look towards the computer to interact with it']].map(([id, title, hint]) =>
       <span key={id} className={`dc-row${active === id ? ' on' : ''}`}><span className="cue-cam">{CUES[id].icon}</span><span className="cue-text"><b>{title}</b><small>{hint}</small></span></span>)}
   </motion.div>
@@ -1160,7 +1267,7 @@ function RotateBack() {
 function SpotCue({ id }) {
   const touch = isTouch(), cue = CUES[id]
   if (!cue) return null
-  return <motion.div className={`look-cue cam-cue${touch ? ' is-touch' : ''}`} {...pop()}>
+  return <motion.div className={`look-cue cam-cue spot-cue${touch ? ' is-touch' : ''}`} {...pop()}>
     <span className="cue-cam">{cue.icon}</span>
     <span className="cue-text"><b>Interact with {cue.name}</b><small>{touch ? `Tap ${cue.tap || cue.name} or the Interact button to ${cue.does}` : `Press the Interact button or ↵ to ${cue.does}`}</small></span>
   </motion.div>
@@ -2470,7 +2577,7 @@ export default function App() {
   const [introPhase, setIntroPhase] = useState('hidden') // hidden → center → corner
   const [showCue, setShowCue] = useState(false)
   // Nate's two hellos: 'start' opens the walkthrough, 'end' comes after Start exploring
-  const [nateHello, setNateHello] = useState({ n: 0, kind: 'end' })
+  const [nateHello, setNateHello] = useState({ n: 0, kind: 'end' }), [helloLock, setHelloLock] = useState(false)
   useEffect(() => {
     let next = 0
     const say = (text, extra = {}) => setNateHello((h) => ({ n: h.n + 1, kind: 'say', text, ...extra }))
@@ -2479,10 +2586,10 @@ export default function App() {
       window.clearTimeout(next)
       if (d.pickup) {
         // first pick-up: his opener, then how to play (for this device)
-        say(text, { ms: 2600 })
+        say(text, { ms: 2600, sticky: true })
         next = window.setTimeout(() => say(isTouch()
           ? 'Face the bin by the plant. Press and hold to aim, let go when the arc lands in it.'
-          : 'Take it to the bin by the plant. Press and hold to aim, let go when the arc lands in it.', { ms: 7000 }), 2900)
+          : 'Take it to the bin by the plant. Press and hold to aim, let go when the arc lands in it.', { ms: 7000, sticky: true }), 2900)
         return
       }
       say(text, { at: d.at, long: !!d.done })
@@ -2545,7 +2652,8 @@ export default function App() {
   // where the walkthrough starts; the laptop demo glides back here
   const startPose = useRef(null)
   useEffect(() => { if (tourStep === 'walk' && showCue && introPhase === 'corner' && !startPose.current) startPose.current = sceneRef.current?.getPose?.() || null }, [tourStep, showCue, introPhase])
-  const dismissExplore = useCallback(() => { setShowExplore(false); setTourStep('done'); window.setTimeout(() => setNateHello((h) => ({ n: h.n + 1, kind: 'end' })), 700) }, [])
+  // Start exploring: the bar stays greyed from now until Nate's "Need me?" hello has gone (with a backstop, in case it never shows)
+  const dismissExplore = useCallback(() => { setHelloLock(true); window.setTimeout(() => setHelloLock(false), 12000); setShowExplore(false); setTourStep('done'); window.setTimeout(() => setNateHello((h) => ({ n: h.n + 1, kind: 'end' })), 700) }, [])
   useEffect(() => {
     if (!import.meta.env.DEV) return
     window.__nateHello = (kind = 'end') => setNateHello((h) => ({ n: h.n + 1, kind }))
@@ -2579,7 +2687,7 @@ export default function App() {
     try { if (localStorage.getItem('nate-closeup-tip')) return undefined } catch { /* private mode: just show it */ }
     const t = window.setTimeout(() => {
       try { localStorage.setItem('nate-closeup-tip', '1') } catch { /* fine */ }
-      setNateHello((h) => ({ n: h.n + 1, kind: 'say', text: touchUI ? 'Press and hold anywhere to ask me about this.' : 'Press N anytime to ask me about this.', ms: 4200 }))
+      setNateHello((h) => ({ n: h.n + 1, kind: 'say', text: touchUI ? 'Press and hold anywhere to ask me about this.' : 'Press N anytime to ask me about this.', ms: touchUI ? 5600 : 4200 }))
     }, 1400)
     return () => window.clearTimeout(t)
   }, [systemOpen, camLanded, tourStep, tourOn, view, touchUI])
@@ -2693,10 +2801,10 @@ export default function App() {
         {/* laptop: the AI assistant button sits at the far right, level with the bar (phones: beside the menu button) */}
         <BottomBar hour={hour} auto={manualHour === null} onHour={setManualHour} onAuto={() => { setManualHour(null); setClockHour(systemHour()) }} hotspot={hotspot}
           onGo={(id) => { window.dispatchEvent(new CustomEvent('spot-go')); if (systemOpen) sceneRef.current?.switchTo(id); else sceneRef.current?.goTo(id) }} onOpen={() => sceneRef.current?.openSpot()}
-          interacting={systemOpen} onBack={closeSystem} locked={tourStep !== 'done' || miniOn}
-          spotsLocked={(tourStep !== 'done' && !(tourStep === 'demo' && !showExplore)) || miniOn}
-          workLocked={(tourStep !== 'done' && !(tourStep === 'demo' && !showExplore) && !(buttonsMode && tourStep === 'walk')) || (miniOn && !(buttonsMode && mini.step === 'walk'))}
-          playLocked={(tourStep !== 'done' && !(buttonsMode && tourStep === 'play')) || (miniOn && !(buttonsMode && mini.step === 'play'))}
+          interacting={systemOpen} onBack={closeSystem} locked={tourStep !== 'done' || miniOn || helloLock}
+          spotsLocked={(tourStep !== 'done' && !(tourStep === 'demo' && !showExplore)) || miniOn || helloLock}
+          workLocked={(tourStep !== 'done' && !(tourStep === 'demo' && !showExplore) && !(buttonsMode && tourStep === 'walk')) || (miniOn && !(buttonsMode && mini.step === 'walk')) || helloLock}
+          playLocked={(tourStep !== 'done' && !(buttonsMode && tourStep === 'play')) || (miniOn && !(buttonsMode && mini.step === 'play')) || helloLock}
           teach={buttonsMode && showCue ? (tourStep === 'walk' ? 'work' : tourStep === 'play' ? 'play' : tourStep === 'settings' ? 'settings' : null)
             : miniOn && buttonsMode ? (mini.step === 'walk' ? 'work' : mini.step === 'play' ? 'play' : null) : null}
           buttonsMode={buttonsMode} moveMode={moveMode} onMoveMode={changeMode} onView={requestView}
@@ -2717,7 +2825,7 @@ export default function App() {
     </div>}
     {view === 'classic' && <ClassicSite contacts={CONTACTS} onView={requestView} slowNotice={slowFallback}/>}
     {view !== 'classic' && !loading && <TossScore/>}
-    <NateBuddy locked={loading || (view !== 'classic' && (tourStep !== 'done' || introPhase !== 'corner'))} onAsk={nateSend} room={view !== 'classic' && !systemOpen} spotAt={nateSpot} hello={nateHello} closeUp={view !== 'classic' && systemOpen ? systemApp : null}/>
+    <NateBuddy locked={loading || (view !== 'classic' && (tourStep !== 'done' || introPhase !== 'corner'))} onAsk={nateSend} room={view !== 'classic' && !systemOpen} spotAt={nateSpot} hello={nateHello} closeUp={view !== 'classic' && systemOpen ? systemApp : null} onHelloLock={setHelloLock}/>
     <AnimatePresence>{switching && <SwitchLoader key="switch" to={switching} onCover={swapView} onDone={switchDone}/>}</AnimatePresence>
   </main></NateCtx.Provider>
 }

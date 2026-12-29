@@ -1463,7 +1463,7 @@ function pinTexture(kind) {
   } else for (const d of ic.paths) { const p = new Path2D(d); if (ic.fill) x.fill(p); else x.stroke(p) }
   x.restore()
   // the disc's face maps its picture a quarter-turn round: turn it back upright
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.center.set(.5, .5); t.rotation = -Math.PI / 2; return t
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.center.set(.5, .5); t.rotation = Math.PI / 2; return t
 }
 export function createPinboard({ width = .8, height = .46, badges = [], pins = [], maxAniso = 16 }) {
   const g = new THREE.Group(); g.name = 'pinboard'

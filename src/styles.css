@@ -1431,7 +1431,7 @@ body:has(.office-hud.is-buttons) .np-dock{right:calc(76px + env(safe-area-inset-
 .hud-dock.is-onebar{left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));width:auto;max-width:none;margin:0;align-items:stretch}
 .onebar{display:flex;align-items:stretch;gap:8px}
 .onebar-nav{flex:1;min-width:0;display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:4px;background:#fff;border:1px solid #dcdee2;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 4px 12px rgba(0,0,0,.16)}
-.ob-btn{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:56px;border-radius:10px;font:500 11.5px 'DM Sans',system-ui,sans-serif;color:#1d1f22;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s}
+.ob-btn{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:56px;border-radius:10px;font:500 11.5px 'DM Sans',system-ui,sans-serif;color:#1d1f22;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .2s ease,color .2s ease,opacity .3s ease}
 .ob-btn:active{background:#f1f2f4}
 .ob-btn.on{background:#1d1f22;color:#fff;box-shadow:none}
 .ob-btn:disabled{opacity:.4;cursor:default}
@@ -2341,3 +2341,30 @@ body:has(.bar-panel) .nate-buddy.is-touch .nate-dot{display:none}
 .look-cue.explore-cue:not(.is-touch) .explore-foot{font-size:12px;font-weight:500;color:#7a7f86}
 .nate-buddy:not(.is-touch) .nate-hello-box p{font-size:13.5px;font-weight:500;color:#1d1f22}
 body.toss-aiming .nate-dot{display:none}
+/* the "Need me?" hello after the walkthrough: the joystick is greyed out with the bar until it's gone */
+body.nate-hello-lock .joystick{opacity:.4;filter:grayscale(1);pointer-events:none;transition:opacity .25s ease}
+/* playing paper toss: the room's "Interact with…" cues stay hidden until the round is over */
+body.toss-playing .look-cue.spot-cue{display:none!important}
+/* phones: the keyboard's real text box (invisible, along the top edge, so Safari never scrolls the page to it) and
+   what Nate's boxes show in its place */
+.kb-proxy{position:fixed;top:0;left:0;width:100%;height:28px;margin:0;padding:0;border:0;outline:0;opacity:0;color:transparent;caret-color:transparent;background:none;font-size:16px;pointer-events:none;z-index:0}
+.kb-shown{flex:1;min-width:0;display:flex;align-items:center;overflow:hidden;white-space:nowrap;font:500 16px 'DM Sans',system-ui,sans-serif;color:#1d1f22;cursor:text;scrollbar-width:none}
+.kb-shown::-webkit-scrollbar{display:none}
+.kb-shown>span{flex:none}
+.kb-shown .kb-ph{color:#8a8f96;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+.kb-caret{flex:none;display:none;width:1.5px;height:20px;margin:0 1px;background:#e2673f;border-radius:1px;animation:kb-blink 1s steps(1) infinite}
+.kb-shown.is-focused .kb-caret{display:block}
+@keyframes kb-blink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.kb-caret{animation:none}}
+/* phones, Nate's box open: a menu opening waits, unseen, while he moves up, then fades in */
+body.panel-wait .bar-panel{opacity:0!important;pointer-events:none!important}
+body.panel-reveal .bar-panel{animation:panel-in .26s cubic-bezier(.2,.8,.2,1) both}
+@keyframes panel-in{from{opacity:0;translate:0 10px}to{opacity:1;translate:0 0}}
+@media (prefers-reduced-motion:reduce){body.panel-reveal .bar-panel{animation:none}}
+/* menus closing: a short fade and drop, then (phones) Nate glides back down */
+body.panel-out .bar-panel{animation:panel-out .15s cubic-bezier(.4,0,1,1) both;pointer-events:none}
+@keyframes panel-out{from{opacity:1;translate:0 0}to{opacity:0;translate:0 6px}}
+@media (prefers-reduced-motion:reduce){body.panel-out .bar-panel{animation:none}}
+/* the bar greying out (Nate's "Need me?" hello, the walkthrough) and coming back: a fade, not a switch */
+.bar-spots button,.bar-btn,.bar-icon,.bar-open,.fab-menu,.fab-action{transition:opacity .3s ease,color .25s ease,background-color .25s ease,border-color .25s ease,box-shadow .25s ease,transform .2s ease}
+@media (prefers-reduced-motion:reduce){.bar-spots button,.bar-btn,.bar-icon,.bar-open,.fab-menu,.fab-action,.ob-btn{transition:none}}
