@@ -21,7 +21,7 @@ const devApi = () => ({
 export default defineConfig(({ mode }) => {
   // the /api functions read their secrets (GEMINI_API_KEY for Nate) from .env.local in development
   const env = loadEnv(mode, process.cwd(), '')
-  for (const k of ['GEMINI_API_KEY', 'NATE_MODEL', 'NATE_EMBED_MODEL', 'ADMIN_PASSWORD', 'ADMIN_MODEL']) if (env[k] && !process.env[k]) process.env[k] = env[k]
+  for (const k of ['GEMINI_API_KEY', 'NATE_MODEL', 'NATE_EMBED_MODEL', 'ADMIN_PASSWORD', 'ADMIN_MODEL', 'GOOGLE_SERVICE_ACCOUNT', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REFRESH_TOKEN', 'RESUME_FOLDER_ID']) if (env[k] && !process.env[k]) process.env[k] = env[k]
   // the admin app edits the files on disk while developing (on Vercel it commits to GitHub)
   if (mode === 'development') process.env.ADMIN_LOCAL_ROOT = process.cwd()
   return {

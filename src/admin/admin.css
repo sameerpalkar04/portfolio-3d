@@ -380,3 +380,12 @@ select.adm-input{background-image:linear-gradient(45deg,transparent 50%,var(--su
 .adm-controls > .adm-preview-btn{position:static;margin-left:auto;height:34px;padding:0 14px 0 11px;font-size:13px;gap:6px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 4px 12px rgba(0,0,0,.16)}
 .adm-controls > .adm-head-right + .adm-preview-btn{margin-left:0}
 .adm-controls > .adm-preview-btn svg{width:16px;height:16px}
+
+/* the résumé (Google Drive): its own row under the content cards, uploaded straight away */
+.adm-resume{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px;margin:0 0 16px;background:#fff;border:1px solid var(--line);border-radius:var(--r)}
+.adm-resume-text{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:3px}
+.adm-resume-text b{font-size:15px}
+.adm-resume-text small{color:#6b7078;line-height:1.4}
+.adm-resume .adm-resume-ok{color:#22764a}
+.adm-resume .adm-resume-err{color:#b3261e}
+.adm-resume .adm-btn{flex:none}

@@ -7,16 +7,20 @@
 //   POST /api/admin?a=publish  { base, files, uploads, deletes, message } → one commit on the site's branch
 //   GET  /api/admin?a=status&sha=…                 → { state: 'pending' | 'success' | 'failure', url }
 //   POST /api/admin?a=song     { url }             → a Spotify track's id, title, artist and cover art
+//   GET  /api/admin?a=resume                       → { connected, current: { name, modified, size } } (the résumé in Google Drive)
+//   POST /api/admin?a=resume   { data }            → replaces the résumé in Google Drive with this PDF (base64); live at once
 //
 // Settings (Vercel → Settings → Environment Variables, or .env.local in development):
 //   ADMIN_PASSWORD   the admin password
 //   GITHUB_TOKEN     a fine-grained GitHub token with "Contents: read and write" on this repository only
 //   GITHUB_REPO      owner/name (default sameerpalkar04/portfolio-3d)   GITHUB_BRANCH (default main)
+//   GOOGLE_SERVICE_ACCOUNT (or GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN)   to upload the résumé to Drive: see _drive.js
 // In development (npm run dev) everything reads and writes the files on disk instead of GitHub.
 import crypto from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
+import { canWrite, latestByApi, replaceResume } from './_drive.js'
 
 const REPO = process.env.GITHUB_REPO || 'sameerpalkar04/portfolio-3d'
 const BRANCH = process.env.GITHUB_BRANCH || 'main'
@@ -176,6 +180,14 @@ export default async function handler(req, res) {
     if (a === 'blob' && req.method === 'POST') { const { path: p, data } = await readBody(req); return send(res, 200, await putBlob(p, data)) }
     if (a === 'publish' && req.method === 'POST') return send(res, 200, await publish(await readBody(req)))
     if (a === 'status') return send(res, 200, await deployStatus(url.searchParams.get('sha') || ''))
+    if (a === 'resume' && req.method === 'GET') return send(res, 200, { connected: canWrite(), current: canWrite() ? await latestByApi().catch(() => null) : null })
+    if (a === 'resume' && req.method === 'POST') {
+      const { data = '' } = await readBody(req)
+      const pdf = Buffer.from(String(data), 'base64')
+      if (pdf.subarray(0, 5).toString() !== '%PDF-') return send(res, 400, { error: 'That file isn’t a PDF.' })
+      if (pdf.length > 3.2e6) return send(res, 413, { error: 'That PDF is over 3 MB. Export a smaller one and try again.' })
+      return send(res, 200, { current: await replaceResume(pdf) })
+    }
     if (a === 'song' && req.method === 'POST') return send(res, 200, await songFrom((await readBody(req, 1e4)).url))
     return send(res, 404, { error: 'Unknown action' })
   } catch (err) {

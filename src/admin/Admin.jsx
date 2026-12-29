@@ -292,8 +292,44 @@ function Home({ draft, push, changed, env }) {
         <b>{s.title}</b><small>{s.sub}</small>
       </button>)}
     </div>
+    <ResumeCard/>
     <p className="adm-foot"><span>Changes stay on this device until you publish them.</span></p>
   </div>
+}
+
+// the résumé lives in Google Drive, not in the site's files: a new PDF replaces it there straight away (no publishing),
+// and the files on the shelf and the computer show it from the next page load
+function ResumeCard() {
+  const [st, setSt] = useState(null), [phase, setPhase] = useState(''), [msg, setMsg] = useState(''), [err, setErr] = useState('')
+  const input = useRef(null)
+  useEffect(() => { api('resume').then(setSt, (e) => setErr(e.message)) }, [])
+  const when = (iso) => { const d = new Date(iso); return Number.isNaN(+d) ? '' : d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) }
+  const pick = async (e) => {
+    const f = e.target.files?.[0]; e.target.value = ''
+    if (!f) return
+    setMsg(''); setErr('')
+    if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) return setErr('Pick a PDF file.')
+    if (f.size > 3.2e6) return setErr('That PDF is over 3 MB. Export a smaller one and try again.')
+    setPhase('Uploading…')
+    try {
+      const d = await api('resume', { data: await toBase64(f) })
+      setSt((s) => ({ ...s, current: d.current }))
+      setMsg('Replaced. The files on the shelf and the computer show it from the next page load.')
+    } catch (x) { setErr(x.message) } finally { setPhase('') }
+  }
+  return <section className="adm-resume">
+    <span className="adm-ico big">{ICON.upload}</span>
+    <div className="adm-resume-text">
+      <b>Résumé</b>
+      <small>{!st ? (err ? 'Couldn’t check Google Drive' : 'Checking Google Drive…')
+        : !st.connected ? 'Google Drive isn’t connected yet: add GOOGLE_SERVICE_ACCOUNT in Vercel’s settings.'
+        : st.current ? `${st.current.name} · updated ${when(st.current.modified)}` : 'No PDF in the Drive folder yet.'}</small>
+      {msg && <small className="adm-resume-ok">{msg}</small>}
+      {err && st && <small className="adm-resume-err">{err}</small>}
+    </div>
+    <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={pick}/>
+    <button className="adm-btn" disabled={!st?.connected || !!phase} onClick={() => input.current?.click()}>{phase || 'Upload new PDF'}</button>
+  </section>
 }
 
 // one page of the editor: a list of items, or the fields of one thing

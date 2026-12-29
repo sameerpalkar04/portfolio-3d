@@ -1575,6 +1575,8 @@ function createScene(canvas, handlers) {
   // (moving before aiming starts) is still a look around. Phones aim a little above the finger, so the end of the
   // arc isn't hidden under it.
   let tossCharge=null, tossSwallowUntil=0, tossAiming=false
+  // while aiming, Nate's dot (laptop: it follows the cursor) steps aside so the arc and the bin are all you see
+  const aimClass=(on)=>document.body.classList.toggle('toss-aiming',on)
   const tossWatch=(event)=>{
     if(!tossCarry)return
     if(event.pointerType!=='mouse')event.__toss=true // (not a press-and-hold for Nate)
@@ -1590,7 +1592,7 @@ function createScene(canvas, handlers) {
       if(!c.aiming){ if(Math.hypot(e.clientX-c.x0,e.clientY-c.y0)>slop)c.moved=true; return }
       aimNdc(e); c.ndc.copy(tapNdc)
     },(e)=>{
-      const c=tossCharge; tossCharge=null; tossAiming=false
+      const c=tossCharge; tossCharge=null; tossAiming=false; aimClass(false)
       if(!c||!c.aiming||e.type==='pointercancel'||tossCarry!==b)return
       tossSwallowUntil=performance.now()+250
       const aim=aimSolve(c.ndc); tossThrow(b,aim.vel,false); b.noDrag=true
@@ -1649,7 +1651,7 @@ function createScene(canvas, handlers) {
   const tossStep=(dt)=>{
     if(tossCarry&&(state.system||focus||hold||performance.now()-tossCarryAt>45000))tossHome(tossCarry)
     const ch=tossCharge
-    if(ch&&!ch.aiming&&!ch.moved&&tossCarry===ch.b&&performance.now()-ch.t0>ch.hold){ ch.aiming=true; tossAiming=true; if(ch.touch)navigator.vibrate?.(8); state.yaw=ch.was.yaw; state.pitch=ch.was.pitch }
+    if(ch&&!ch.aiming&&!ch.moved&&tossCarry===ch.b&&performance.now()-ch.t0>ch.hold){ ch.aiming=true; tossAiming=true; aimClass(true); if(ch.touch)navigator.vibrate?.(8); state.yaw=ch.was.yaw; state.pitch=ch.was.pitch }
     if(ch&&ch.aiming)tossActiveAt=performance.now()
     if(ch&&ch.aiming&&tossCarry===ch.b){ const aim=aimSolve(ch.ndc); drawArc(aim);  }
     else if(arcDots.visible)arcDots.visible=false
@@ -2147,7 +2149,7 @@ function createScene(canvas, handlers) {
       return {left:x0,top:y0,width:x1-x0,height:y1-y0,bodyLeft:bx0,bodyRight:bx1,bodyTop:by0,bodyBottom:by1,rotated:sideways()}
     },
     goToSpot(index){if(!spots[index])return;const spot=nearestFree(spots[index].x,spots[index].z);state.x=spot.x;state.z=spot.z;const target=index===3?spots[0]:desk;state.yaw=target?Math.atan2(-(target.x-state.x),-(target.z-state.z)):-Math.PI/2;state.pitch=0},
-    dispose(){disposed=true;mgr.itemStart=prevStart;mgr.itemEnd=prevEnd;cancelAnimationFrame(frame);['pointerdown','keydown','wheel','touchmove'].forEach((e)=>window.removeEventListener(e,poke));window.removeEventListener('pointermove',pokeMove);observer.disconnect();window.removeEventListener('keydown',onDown);window.removeEventListener('keyup',onUp);window.removeEventListener('blur',clearKeys);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointermove',hoverCert);canvas.removeEventListener('pointermove',hoverSpot);canvas.removeEventListener('pointermove',hoverPaper);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointercancel',pointerUp);canvas.removeEventListener('wheel',onWheel);scene.traverse((object)=>{object.geometry?.dispose();if(Array.isArray(object.material))object.material.forEach((m)=>m.dispose());else object.material?.dispose()});groundMaterial?.map?.dispose();wallTexture.dispose();wallSource.dispose();floorTexture.dispose();cabinetTexture.dispose();doorTexture.dispose();desktopTexture.userData.dispose?.();desktopTexture.dispose();exteriorTexture.dispose();renderer.dispose()},
+    dispose(){disposed=true;document.body.classList.remove('toss-aiming');mgr.itemStart=prevStart;mgr.itemEnd=prevEnd;cancelAnimationFrame(frame);['pointerdown','keydown','wheel','touchmove'].forEach((e)=>window.removeEventListener(e,poke));window.removeEventListener('pointermove',pokeMove);observer.disconnect();window.removeEventListener('keydown',onDown);window.removeEventListener('keyup',onUp);window.removeEventListener('blur',clearKeys);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointermove',hoverCert);canvas.removeEventListener('pointermove',hoverSpot);canvas.removeEventListener('pointermove',hoverPaper);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointercancel',pointerUp);canvas.removeEventListener('wheel',onWheel);scene.traverse((object)=>{object.geometry?.dispose();if(Array.isArray(object.material))object.material.forEach((m)=>m.dispose());else object.material?.dispose()});groundMaterial?.map?.dispose();wallTexture.dispose();wallSource.dispose();floorTexture.dispose();cabinetTexture.dispose();doorTexture.dispose();desktopTexture.userData.dispose?.();desktopTexture.dispose();exteriorTexture.dispose();renderer.dispose()},
   }
 }
 

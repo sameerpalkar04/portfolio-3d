@@ -11,7 +11,9 @@ export function loadResume() {
     // a plain browser import: Vite would otherwise rewrite it and refuse a file from /public
     const pdfjs = await new Function('u', 'return import(u)')('/pdfjs/pdf.min.mjs')
     pdfjs.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs'
-    const res = await fetch(RESUME_URL); if (!res.ok) throw new Error(await res.text())
+    // which version is current (a new upload from the admin app shows on the next page load), then that exact PDF
+    const v = await fetch(`${RESUME_URL}?meta=1`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => d?.v).catch(() => null)
+    const res = await fetch(v ? `${RESUME_URL}?v=${v}` : RESUME_URL); if (!res.ok) throw new Error(await res.text())
     const doc = await pdfjs.getDocument({ data: await res.arrayBuffer() }).promise
     const page = await doc.getPage(1)
     const base = page.getViewport({ scale: 1 }), view = page.getViewport({ scale: 2200 / base.width })

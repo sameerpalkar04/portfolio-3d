@@ -966,12 +966,7 @@ html[data-lock] .music-sub{margin-top:0;white-space:nowrap}
 .mac-win .lights button{display:grid;place-items:center;color:rgba(0,0,0,.55);transition:width .22s cubic-bezier(.2,.8,.2,1),height .22s cubic-bezier(.2,.8,.2,1)}
 .mac-win .lights button svg{width:8px;height:8px;opacity:0;transition:opacity .15s}
 @media (hover:hover) and (pointer:fine){.mac-win .lights:hover button svg{opacity:1}}
-.mac-win .lights.big{gap:16px}
-.mac-win .lights.big button{width:44px;height:44px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
-.mac-win .lights.big button svg{width:22px;height:22px;opacity:1}
 /* the enlarged traffic lights sit in a white pill */
-.mac-win .lights.big{padding:8px 12px;margin-left:-6px;border-radius:999px;background:#fff;box-shadow:0 6px 22px rgba(0,0,0,.28),0 0 0 .5px rgba(0,0,0,.12)}
-.mac-win .lights.big button{box-shadow:none}
 /* certifications note */
 .nd-cert h2{font-size:15px;line-height:1.35;margin:8px 0 2px}
 .nd-meta{font-size:12px;color:#8e8e93;margin:0 0 12px}
@@ -987,8 +982,6 @@ html[data-lock] .music-sub{margin-top:0;white-space:nowrap}
 .mac-desktop.is-touch .mac-win-title{font-size:18px}
 .mac-desktop.is-touch .mac-win-bar{height:64px}
 .mac-desktop.is-touch .mac-win .lights button{width:20px;height:20px}
-.mac-desktop.is-touch .mac-win .lights.big button{width:64px;height:64px}
-.mac-desktop.is-touch .mac-win .lights.big button svg{width:30px;height:30px}
 .mac-desktop.is-touch .finder-side,.mac-desktop.is-touch .notes-side{width:230px;padding-top:66px}
 .mac-desktop.is-touch .finder-side button,.mac-desktop.is-touch .notes-side button{font-size:17px;padding:8px 10px}
 .mac-desktop.is-touch .finder-side small,.mac-desktop.is-touch .notes-side small,.mac-desktop.is-touch .notes-list small{font-size:14px}
@@ -1010,7 +1003,6 @@ html[data-lock] .music-sub{margin-top:0;white-space:nowrap}
 /* the window clips its content (rounded corners) on its body, not itself, so the enlarged lights' pill isn't cut */
 .mac-win{overflow:visible}
 .mac-win-body{border-radius:12px;overflow:hidden}
-.mac-win .lights.big{margin-left:0;transform-origin:0 50%}
 /* ── Nate's chat panel (UI only) ── */
 
 .nate-close{margin-left:auto;width:32px;height:32px;border-radius:50%;border:1px solid #dcdee2;background:#fff;color:#4a4e55;display:grid;place-items:center;cursor:pointer}
@@ -1561,16 +1553,21 @@ body.cam-moving .phone-overlay{opacity:0!important;pointer-events:none!important
 .office-hud.is-buttons .touch-fabs .fab-action,.office-hud.is-buttons .touch-fabs .fab-disco{height:46px}
 .office-hud.is-buttons .touch-fabs .fab-disco{width:auto;padding:0 14px}
 body:has(.office-hud.is-buttons) .phone-overlay .book-nav.solo-nav{bottom:calc(10px + env(safe-area-inset-bottom));width:66px;height:66px}
-body:has(.office-hud.is-buttons) .phone-overlay .book-nav.solo-nav.next{right:calc(88px + env(safe-area-inset-right))}
-body:has(.office-hud.is-buttons) .phone-overlay .book-nav.solo-nav.prev{right:calc(162px + env(safe-area-inset-right))}
-body:has(.office-hud.is-buttons) .book-pageno{bottom:calc(10px + env(safe-area-inset-bottom));height:66px;right:calc(236px + env(safe-area-inset-right));box-sizing:border-box}
-body:has(.office-hud.is-buttons) .np-dock{bottom:calc(10px + env(safe-area-inset-bottom));height:66px;right:calc(88px + env(safe-area-inset-right))}
-body:has(.office-hud.is-buttons) .rotate-hint{bottom:calc(10px + env(safe-area-inset-bottom));height:66px;right:calc(88px + env(safe-area-inset-right))}
+body:has(.office-hud.is-buttons) .phone-overlay .book-nav.solo-nav.next{right:calc(12px + env(safe-area-inset-right))}
+body:has(.office-hud.is-buttons) .phone-overlay .book-nav.solo-nav.prev{right:calc(86px + env(safe-area-inset-right))}
+body:has(.office-hud.is-buttons) .book-pageno{bottom:calc(10px + env(safe-area-inset-bottom));height:66px;right:calc(160px + env(safe-area-inset-right));box-sizing:border-box}
+body:has(.office-hud.is-buttons) .np-dock{bottom:calc(10px + env(safe-area-inset-bottom));height:66px;right:calc(12px + env(safe-area-inset-right))}
+body:has(.office-hud.is-buttons) .rotate-hint{bottom:calc(10px + env(safe-area-inset-bottom));height:66px;right:calc(12px + env(safe-area-inset-right))}
 body:has(.office-hud.is-buttons) .stack-nav{bottom:calc(10px + env(safe-area-inset-bottom));width:66px;height:66px}
 body:has(.office-hud.is-buttons) .stack-nav.up{bottom:calc(86px + env(safe-area-inset-bottom));height:66px}
 body:has(.office-hud.is-buttons) .stack-nav ~ .rotate-hint{left:calc(14px + 66px + 8px + env(safe-area-inset-left))}
 body:has(.office-hud.is-buttons) .resume-actions.stacked{bottom:calc(10px + env(safe-area-inset-bottom))}
 body:has(.office-hud.is-buttons) .resume-actions.stacked .resume-btn{height:66px}
+/* phones, buttons mode: the bottom right corner (Nate's old spot) never sits empty in a close-up. Where nothing else
+   runs along the bottom, BACK TO ROOM drops into it; the résumé's bottom button runs on under BACK TO ROOM */
+body:has(.office-hud.is-buttons):not(:has(.book-pageno, .phone-overlay .book-nav.solo-nav, .np-dock, .rotate-hint, .stack-nav, .resume-actions.stacked, .cert-next)) .office-hud.is-buttons .touch-fabs{padding-bottom:0!important}
+body:has(.office-hud.is-buttons) .resume-actions.stacked{right:calc(12px + env(safe-area-inset-right));align-items:flex-start}
+body:has(.office-hud.is-buttons) .resume-actions.stacked .resume-btn:last-child{align-self:stretch}
 /* computer close-up (phones): one Zoom button, with a slider above it */
 .stack-nav.zoom-one{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:600 10.5px 'DM Sans',system-ui,sans-serif;color:#1d1f22}
 .stack-nav.zoom-one.on{background:#1d1f22;color:#fff;border-color:#1d1f22}
@@ -2177,7 +2174,6 @@ body.menu-open .nate-buddy.is-touch .nate-dot{display:none}
 .nate-buddy.is-touch .nate-pill{height:54px;padding:0 5px;gap:10px}
 .nate-pill input{flex:1;min-width:0;padding:0;border:0;outline:0;background:none;font:500 16px 'DM Sans',system-ui,sans-serif;color:#1d1f22}
 .nate-pill input::placeholder{color:#8a8f96}
-.nate-esc{flex:none;display:grid;place-items:center;height:24px;padding:0 7px;border-radius:6px;background:#f1f2f4;border:1px solid #dcdee2;font:600 12px 'DM Sans',system-ui,sans-serif;color:#1d1f22}
 .nate-send{flex:none;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:#1d1f22;color:#fff;cursor:pointer}
 .nate-buddy.is-touch .nate-send{width:44px;height:44px}
 .nate-send:disabled{opacity:.35;cursor:default}
@@ -2186,10 +2182,14 @@ body.menu-open .nate-buddy.is-touch .nate-dot{display:none}
 .nate-typing i:nth-child(2){animation-delay:.15s}.nate-typing i:nth-child(3){animation-delay:.3s}
 @keyframes nate-blink{0%,100%{opacity:.3}50%{opacity:1}}
 .nate-chips-row{display:flex;flex-wrap:wrap;gap:6px;padding-left:6px}
+/* laptop: how to leave, in words above the box (the questions go under it) (a key cap inside it read like the send key) */
+.nate-exit{align-self:flex-end;margin:0 10px -2px 0;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.9);box-shadow:0 1px 4px rgba(0,0,0,.1);font:500 11.5px 'DM Sans',system-ui,sans-serif;color:#4a4e55;pointer-events:none}
 .nate-chips-row button{height:30px;padding:0 12px;border-radius:999px;border:1px solid #dcdee2;background:rgba(255,255,255,.95);font:500 13px 'DM Sans',system-ui,sans-serif;color:#1d1f22;box-shadow:0 2px 8px rgba(0,0,0,.12);cursor:pointer}
 .nate-buddy.is-touch .nate-chips-row{padding-left:0}
 .nate-buddy.is-touch .nate-chips-row button{height:34px}
 .nate-chips-row button:hover{background:#fff;border-color:#c9cbcf}
+.nate-ctx{display:inline-flex;align-items:center;height:30px;padding:0 11px;border-radius:999px;background:#fbeee8;color:#a8431f;font:600 12px 'DM Sans',system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.nate-buddy.is-touch .nate-ctx{height:34px}
 
 .nate-box{position:fixed;width:312px;box-sizing:border-box;padding:14px 16px;border-radius:16px;background:#fff;border:1px solid #dcdee2;box-shadow:0 1px 2px rgba(0,0,0,.12),0 14px 36px rgba(0,0,0,.26);display:flex;flex-direction:column;gap:10px;pointer-events:auto}
 .nate-buddy.is-touch .nate-box{width:auto}
@@ -2233,7 +2233,6 @@ body:has(.bar-panel) .nate-buddy.is-touch .nate-dot{display:none}
 .nate-face.is-bubble{width:52px;height:52px;box-shadow:0 0 0 3px #fff,0 6px 18px rgba(0,0,0,.28)}
 @keyframes nate-bubble-pulse{0%{transform:scale(.9);opacity:1}100%{transform:scale(1.35);opacity:0}}
 @media (prefers-reduced-motion:reduce){.nate-bubble::before{animation:none}}
-.nate-esc{min-width:24px}
 
 /* walkthrough cards: the same type as the Start exploring card (titles 13px semibold, grey lines a size down) */
 .look-cue.is-touch:is(.tour-cue,.demo-cue)>b{font-size:13px!important;font-weight:600}
@@ -2336,3 +2335,9 @@ body:has(.bar-panel) .nate-buddy.is-touch .nate-dot{display:none}
 .toss-score b{font-weight:700;font-variant-numeric:tabular-nums}
 .toss-score span{color:#7a7f86}
 .toss-score.is-touch{min-height:36px;padding:0 13px;border-radius:999px}
+/* laptop walkthrough: every card's text matches the interact cues (heading 13.5px / 500, dark; subtext 12px / 500, grey) */
+.look-cue.explore-cue:not(.is-touch) .explore-rows .ex-name{font-size:13.5px;font-weight:500;color:#1d1f22}
+.look-cue.explore-cue:not(.is-touch) .explore-rows small{font-size:12px;font-weight:500;color:#7a7f86}
+.look-cue.explore-cue:not(.is-touch) .explore-foot{font-size:12px;font-weight:500;color:#7a7f86}
+.nate-buddy:not(.is-touch) .nate-hello-box p{font-size:13.5px;font-weight:500;color:#1d1f22}
+body.toss-aiming .nate-dot{display:none}

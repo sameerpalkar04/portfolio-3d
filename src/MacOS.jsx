@@ -132,13 +132,8 @@ const TAGS = [['Red', '#ff453a'], ['Orange', '#ff9f0a'], ['Yellow', '#ffd60a'], 
 // ── window chrome ──
 function Win({ w, onFocus, onClose, title, children, className = '', toolbar }) {
   const drag = useRef(null)
-  // phones: press and hold the traffic lights and they grow (with their ×  –  + glyphs) so the close
-  // button is easy to hit; they shrink back after a few seconds
-  const [big, setBig] = useState(false), hold = useRef(0), shrink = useRef(0)
-  useEffect(() => () => { clearTimeout(hold.current); clearTimeout(shrink.current) }, [])
-  const grow = () => { setBig(true); clearTimeout(shrink.current); shrink.current = setTimeout(() => setBig(false), 3500) }
-  const lightsDown = (e) => { if (!touch()) return; e.stopPropagation(); clearTimeout(hold.current); hold.current = setTimeout(grow, 320) }
-  const lightsUp = () => clearTimeout(hold.current)
+  // phones: a tap anywhere on the traffic lights closes the window (a long press there is Nate's)
+  const lightsDown = (e) => { if (touch()) e.stopPropagation() }
   const down = (e) => {
     onFocus(); if (touch() || e.button !== 0 || e.target.closest('button,a,input')) return
     const stage = e.currentTarget.closest('.mac-desktop'), k = stage.getBoundingClientRect().width / stage.offsetWidth
@@ -151,7 +146,7 @@ function Win({ w, onFocus, onClose, title, children, className = '', toolbar }) 
     initial={{ opacity: 0, scale: .94, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: .94 }} transition={{ duration: .22, ease: [.2, .8, .2, 1] }}>
     <header className="mac-win-bar" onPointerDown={down}>
       {/* phones: the three dots are tiny, so a tap anywhere on them closes the window */}
-      <span className={`lights${big ? ' big' : ''}`} onClick={(e) => { if (touch()) { e.stopPropagation(); onClose() } }} onPointerDown={lightsDown} onPointerUp={lightsUp} onPointerLeave={lightsUp} onPointerCancel={lightsUp} onContextMenu={(e) => e.preventDefault()}>
+      <span className="lights" onClick={(e) => { if (touch()) { e.stopPropagation(); onClose() } }} onPointerDown={lightsDown} onContextMenu={(e) => e.preventDefault()}>
         <button className="l-red" onClick={onClose} aria-label="Close">{ico(<path d="M7 7l10 10M17 7 7 17"/>, 12, 3)}</button>
         <button className="l-yel" aria-label="Minimise">{ico(<path d="M6 12h12"/>, 12, 3)}</button>
         <button className="l-grn" aria-label="Zoom">{ico(<path d="M12 6v12M6 12h12"/>, 12, 3)}</button>
@@ -558,14 +553,15 @@ function ShotViewer({ shot, onShot, onBack }) {
     const k = (e) => { if (e.key === 'ArrowRight') { e.stopPropagation(); go(1) } else if (e.key === 'ArrowLeft') { e.stopPropagation(); go(-1) } }
     window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true)
   })
-  const sx = useRef(null)
+  const sx = useRef(null), st0 = useRef(0)
   const src = `/3d/${m.id}/${m.shots[i][0]}.webp`
   // on a phone held upright the desktop is turned sideways, so its left-right runs down the screen
   const along = (e) => { const d = e.currentTarget.closest('.mac-desktop'), r = d?.getBoundingClientRect(); return r && d.offsetWidth > d.offsetHeight && r.height > r.width ? e.clientY : e.clientX }
   // phones: one tap on the photo hides the buttons and the strip, another brings them back
   const [bare, setBare] = useState(false)
-  return <div className={`shot-view${bare ? ' is-bare' : ''}`} onPointerDown={(e) => { if (!e.target.closest('button')) sx.current = along(e) }} onPointerUp={(e) => {
+  return <div className={`shot-view${bare ? ' is-bare' : ''}`} onPointerDown={(e) => { if (!e.target.closest('button')) { sx.current = along(e); st0.current = performance.now() } }} onPointerUp={(e) => {
     const p = along(e); if (sx.current == null) return
+    if (performance.now() - st0.current > 450 && Math.abs(p - sx.current) <= 40) { sx.current = null; return }
     if (Math.abs(p - sx.current) > 40) go(p < sx.current ? 1 : -1); else if (touch()) setBare((b) => !b)
     sx.current = null }}>
     <img key={src} className={`shot-img${loaded ? ' in' : ''}`} src={src} alt={`${m.name}: ${m.shots[i][1]}`} onLoad={() => setLoaded(true)} draggable="false"/>
@@ -668,13 +664,12 @@ function DeskIcons({ T, stageH, sel, setSel, open }) {
     return (X, Y) => { const dx = X - o[0], dy = Y - o[1]; return [(dx * by - bx * dy) / det, (ax * dy - dx * ay) / det] }
   }
   const down = (e, id) => {
-    if (e.button !== undefined && e.button !== 0) return
+    if ((e.button !== undefined && e.button !== 0) || T) return // (phones: a long press is Nate's, not a drag)
     const map = mapper(), [lx, ly] = map(e.clientX, e.clientY), [ix, iy] = cellXY(cells[id])
     st.current = { id, map, ox: lx - ix, oy: ly - iy, sx: e.clientX, sy: e.clientY, on: false, pid: e.pointerId, el: e.currentTarget }
     // follow the pointer anywhere on the page until it's let go
     const mv = (ev) => move(ev), fin = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', fin); window.removeEventListener('pointercancel', fin); up() }
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', fin); window.addEventListener('pointercancel', fin)
-    if (T) st.current.timer = setTimeout(() => { const s = st.current; if (!s) return; s.on = true; navigator.vibrate?.(12); try { s.el.setPointerCapture(s.pid) } catch {} ; setDrag({ id, x: ix, y: iy, cell: cells[id] }) }, 380)
   }
   const move = (e) => {
     const s = st.current; if (!s) return
