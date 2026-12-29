@@ -1,7 +1,8 @@
 // The admin app's server: one function for everything, so the site stays well under Vercel's function limit.
-//   POST /api/admin?a=login    { password }        → sets the session cookie (90 days)
+//   POST /api/admin?a=login    { password }        → sets the session cookie: 10 minutes, then it's over (the admin page
+//                                                     counts down and signs out, and also signs out each time it's opened)
 //   POST /api/admin?a=logout
-//   GET  /api/admin?a=me                           → { ok } when signed in
+//   GET  /api/admin?a=me                           → { ok, left } when signed in (left: seconds until the session ends)
 //   GET  /api/admin?a=content                      → { head, files: { 'profile.json': {...}, … }, photos: [...] }
 //   POST /api/admin?a=blob     { path, data }      → uploads one file (base64), returns { sha } to publish later
 //   POST /api/admin?a=publish  { base, files, uploads, deletes, message } → one commit on the site's branch
@@ -28,9 +29,9 @@ const BRANCH = process.env.GITHUB_BRANCH || 'main'
 const local = () => process.env.ADMIN_LOCAL_ROOT || ''
 const CONTENT_DIR = 'src/content'
 const SECTIONS = ['profile', 'book', 'projects', 'skills', 'certifications', 'awards', 'contacts', 'photos', 'songs']
-const DAY = 86400
 // where uploads may go (nothing outside these folders can be written)
 const UPLOAD_DIRS = ['src/photos/', 'public/certs/', 'public/achievements/', 'public/about/', 'public/projects/']
+const SESSION = 600 // seconds an admin session lasts
 const SAFE_NAME = /^[a-z0-9][a-z0-9._-]{0,80}\.(jpe?g|png|webp|pdf|mp4)$/i
 
 // ── sessions ──
@@ -43,7 +44,7 @@ function signedIn(req) {
   const want = sign(exp)
   return mac.length === want.length && crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(want)) && Number(exp) > Date.now() / 1000
 }
-const sessionCookie = (req, value, maxAge) => `adm=${value}; Path=/api/admin; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${req.headers['x-forwarded-proto'] === 'https' || process.env.VERCEL ? '; Secure' : ''}`
+const sessionCookie = (req, value, maxAge) => `adm=${value}; Path=/api/admin; HttpOnly; SameSite=Strict${maxAge == null ? '' : `; Max-Age=${maxAge}`}${req.headers['x-forwarded-proto'] === 'https' || process.env.VERCEL ? '; Secure' : ''}`
 const fails = new Map() // ip → [count, since] (per instance: slows guessing down)
 
 // ── GitHub ──
@@ -167,14 +168,14 @@ export default async function handler(req, res) {
       const a1 = crypto.createHash('sha256').update(String(password)).digest(), a2 = crypto.createHash('sha256').update(process.env.ADMIN_PASSWORD).digest()
       if (!crypto.timingSafeEqual(a1, a2)) { fails.set(ip, [n + 1, n ? since : Date.now()]); await new Promise((r) => setTimeout(r, 700)); return send(res, 401, { error: 'Wrong password' }) }
       fails.delete(ip)
-      const exp = String(Math.floor(Date.now() / 1000) + 90 * DAY)
-      return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(req, `${exp}.${sign(exp)}`, 90 * DAY) })
+      const exp = String(Math.floor(Date.now() / 1000) + SESSION)
+      return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(req, `${exp}.${sign(exp)}`, SESSION) })
     }
     if (a === 'logout') return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(req, '', 0) })
     if (!signedIn(req)) return send(res, 401, { error: 'Not signed in' })
     // everything below changes or reads private state: only from this site's own pages
     if (req.method === 'POST' && req.headers['x-admin'] !== '1') return send(res, 403, { error: 'Bad request' })
-    if (a === 'me') return send(res, 200, { ok: true, local: !!local(), repo: REPO, branch: BRANCH })
+    if (a === 'me') return send(res, 200, { ok: true, local: !!local(), repo: REPO, branch: BRANCH, left: Math.max(0, Number((cookieOf(req).adm || '').split('.')[0]) - Math.floor(Date.now() / 1000)) })
     if (!local() && !process.env.GITHUB_TOKEN && ['content', 'blob', 'publish', 'status'].includes(a)) return send(res, 503, { error: 'GITHUB_TOKEN isn’t set yet (Vercel → Settings → Environment Variables)' })
     if (a === 'content') return send(res, 200, await readContent())
     if (a === 'blob' && req.method === 'POST') { const { path: p, data } = await readBody(req); return send(res, 200, await putBlob(p, data)) }

@@ -94,7 +94,7 @@ function changesIn(id, before, after) {
 }
 
 export default function Admin() {
-  const [auth, setAuth] = useState('checking')
+  const [auth, setAuth] = useState('checking'), [ended, setEnded] = useState(false)
   const [env, setEnv] = useState(null)
   const [draft, setDraftState] = useState(null) // { base, original, files, uploads: { repoPath: mime }, deletes: [] }
   const [loadErr, setLoadErr] = useState('')
@@ -109,18 +109,19 @@ export default function Admin() {
     try {
       const c = await api('content')
       const saved = keepDraft ? loadDraft() : null
-      const dirty = saved && (!same(saved.files, saved.original) || Object.keys(saved.uploads || {}).length || saved.deletes?.length)
+      const dirty = saved && (!same(saved.files, saved.original) || Object.keys(saved.uploads || {}).length || saved.deletes?.length || saved.resume)
       if (dirty) setDraft({ ...saved, latest: c.head })
       else { setDraft({ base: c.head, original: c.files, files: c.files, uploads: {}, deletes: [] }); if (!keepDraft) dropFiles().catch(() => {}) }
     } catch (e) { setLoadErr(e.message) }
   }, [setDraft])
   useEffect(() => {
-    api('me').then((d) => { setEnv(d); setAuth('in') }).catch(() => setAuth('out'))
+    // every visit starts signed out: whatever session was left from last time is ended, and the password is asked for again
+    api('logout', {}).catch(() => {}).finally(() => setAuth('out'))
   }, [])
   useEffect(() => { if (auth === 'in') load() }, [auth, load])
 
   const changed = useMemo(() => (draft ? SECTIONS.filter((s) => !same(draft.files[fileOf(s.id)], draft.original[fileOf(s.id)])).map((s) => s.id) : []), [draft])
-  const nChanges = changed.length + (draft?.deletes?.length ? 1 : 0)
+  const nChanges = changed.length + (draft?.deletes?.length ? 1 : 0) + (draft?.resume ? 1 : 0)
 
   // preview follows the cursor: the field (or list row) you're in, as a path inside the section
   const [pvFocus, setPvFocus] = useState(null)
@@ -132,7 +133,7 @@ export default function Admin() {
     return () => { document.removeEventListener('focusin', onFocus); window.removeEventListener('pv-point', onPoint) }
   }, [])
   if (auth === 'checking') return <div className="adm-splash"><Logo/></div>
-  if (auth === 'out') return <Login onIn={() => api('me').then((d) => { setEnv(d); setAuth('in') })}/>
+  if (auth === 'out') return <Login ended={ended} onIn={() => api('me').then((d) => { setEnv({ ...d, expires: Date.now() + (d.left || 0) * 1000 }); setEnded(false); setAuth('in') })}/>
 
   const top = stack[stack.length - 1]
   const push = (r) => setStack((s) => [...s, r]), pop = () => setStack((s) => s.slice(0, -1))
@@ -159,6 +160,7 @@ export default function Admin() {
       <button onClick={signOut}>Sign out</button>
     </nav>
     {toast && <div className="adm-toast" role="status">{toast}</div>}
+    <SessionTimer until={env?.expires} onEnd={() => { api('logout', {}).catch(() => {}).finally(() => { setEnded(true); setAuth('out') }) }}/>
   </div>
 }
 
@@ -247,7 +249,24 @@ function Header({ title, onBack, backLabel, right }) {
   </>
 }
 
-function Login({ onIn }) {
+// a session lasts 10 minutes: reminders at 5, 3 and 1 minute left, then a countdown from 10, then it signs out
+// (an unpublished draft stays on the device, so nothing is lost)
+function SessionTimer({ until, onEnd }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t) }, [])
+  const left = until ? Math.ceil((until - now) / 1000) : Infinity
+  const over = left <= 0
+  const endRef = useRef(onEnd); endRef.current = onEnd
+  useEffect(() => { if (over) endRef.current() }, [over])
+  if (!until || over) return null
+  const text = left <= 10 ? `Session ending in ${left}…`
+    : left <= 60 && left > 54 ? '1 minute left in this session'
+    : left <= 180 && left > 174 ? '3 minutes left in this session'
+    : left <= 300 && left > 294 ? '5 minutes left in this session' : null
+  return text && <div className={`adm-session${left <= 10 ? ' is-final' : ''}`} role="status" aria-live="polite">{ICON.lock}<span>{text}</span></div>
+}
+
+function Login({ onIn, ended }) {
   const [pw, setPw] = useState(''), [show, setShow] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   const go = async (e) => {
     e.preventDefault(); if (!pw || busy) return
@@ -260,6 +279,7 @@ function Login({ onIn }) {
       <span className="adm-cue-ico">{ICON.lock}</span>
       <h1>Private</h1>
       <p className="adm-login-lede">This part of the site is just for {PROFILE.name.split(' ')[0]}.</p>
+      {ended && <p className="adm-note">Your 10-minute session ended. Your unpublished changes are still here: sign in again to carry on.</p>}
       <input type="text" name="username" autoComplete="username" value="admin" readOnly hidden/>
       <label className="adm-field"><span className="adm-label">Password</span>
         <input className="adm-input" type={show ? 'text' : 'password'} name="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus/>
@@ -275,7 +295,7 @@ function Login({ onIn }) {
   </div>
 }
 
-function Home({ draft, push, changed, env }) {
+function Home({ draft, setDraft, push, changed, env }) {
   const count = (id) => {
     const v = draft.files[fileOf(id)]
     if (id === 'book') return `${v.chapters.length} chapters`
@@ -292,43 +312,46 @@ function Home({ draft, push, changed, env }) {
         <b>{s.title}</b><small>{s.sub}</small>
       </button>)}
     </div>
-    <ResumeCard/>
+    <ResumeCard draft={draft} setDraft={setDraft}/>
     <p className="adm-foot"><span>Changes stay on this device until you publish them.</span></p>
   </div>
 }
 
-// the résumé lives in Google Drive, not in the site's files: a new PDF replaces it there straight away (no publishing),
-// and the files on the shelf and the computer show it from the next page load
-function ResumeCard() {
-  const [st, setSt] = useState(null), [phase, setPhase] = useState(''), [msg, setMsg] = useState(''), [err, setErr] = useState('')
+// the résumé lives in Google Drive, not in the site's files. A new PDF waits in the draft like any other change, and
+// publishing puts it in Drive (replacing the current one); the files on the shelf and the computer show it from the
+// next page load
+const RESUME_DRAFT = 'resume/new.pdf'
+function ResumeCard({ draft, setDraft }) {
+  const [st, setSt] = useState(null), [err, setErr] = useState('')
   const input = useRef(null)
   useEffect(() => { api('resume').then(setSt, (e) => setErr(e.message)) }, [])
   const when = (iso) => { const d = new Date(iso); return Number.isNaN(+d) ? '' : d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) }
+  const kb = (n) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`)
+  const waiting = draft?.resume
   const pick = async (e) => {
     const f = e.target.files?.[0]; e.target.value = ''
     if (!f) return
-    setMsg(''); setErr('')
+    setErr('')
     if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) return setErr('Pick a PDF file.')
     if (f.size > 3.2e6) return setErr('That PDF is over 3 MB. Export a smaller one and try again.')
-    setPhase('Uploading…')
-    try {
-      const d = await api('resume', { data: await toBase64(f) })
-      setSt((s) => ({ ...s, current: d.current }))
-      setMsg('Replaced. The files on the shelf and the computer show it from the next page load.')
-    } catch (x) { setErr(x.message) } finally { setPhase('') }
+    if (String.fromCharCode(...new Uint8Array(await f.slice(0, 5).arrayBuffer())) !== '%PDF-') return setErr('That file isn’t a PDF.')
+    try { await putFile(RESUME_DRAFT, f) } catch { return setErr('Couldn’t keep the file on this device. Try again.') }
+    setDraft((d) => ({ ...d, resume: { name: f.name, size: f.size } }))
   }
+  const drop = () => setDraft((d) => { const n = { ...d }; delete n.resume; return n })
   return <section className="adm-resume">
     <span className="adm-ico big">{ICON.upload}</span>
     <div className="adm-resume-text">
-      <b>Résumé</b>
+      <b>Résumé{waiting && <i className="adm-dot" title="Changed, not published yet" aria-label="Changed, not published yet" role="img"/>}</b>
       <small>{!st ? (err ? 'Couldn’t check Google Drive' : 'Checking Google Drive…')
         : !st.connected ? 'Google Drive isn’t connected yet: add GOOGLE_SERVICE_ACCOUNT in Vercel’s settings.'
-        : st.current ? `${st.current.name} · updated ${when(st.current.modified)}` : 'No PDF in the Drive folder yet.'}</small>
-      {msg && <small className="adm-resume-ok">{msg}</small>}
+        : st.current ? `Live: ${st.current.name} · updated ${when(st.current.modified)}` : 'No PDF in the Drive folder yet.'}</small>
+      {waiting && <small className="adm-resume-ok">New: {waiting.name} ({kb(waiting.size)}). It replaces the live one when you publish.</small>}
       {err && st && <small className="adm-resume-err">{err}</small>}
     </div>
     <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={pick}/>
-    <button className="adm-btn" disabled={!st?.connected || !!phase} onClick={() => input.current?.click()}>{phase || 'Upload new PDF'}</button>
+    {waiting && <button className="adm-btn" onClick={drop}>Remove</button>}
+    <button className="adm-btn" disabled={!st?.connected} onClick={() => input.current?.click()}>{waiting ? 'Choose another' : 'Upload new PDF'}</button>
   </section>
 }
 
@@ -683,10 +706,18 @@ function Publish({ draft, setDraft, changed, onDone, onDiscard, env }) {
   const uploads = Object.keys(draft.uploads || {}).filter((p) => json.includes(JSON.stringify(p.startsWith('src/photos/') ? p.slice(11) : p.replace(/^public/, ''))))
   const notes = changed.flatMap((id) => changesIn(id, draft.original[fileOf(id)], draft.files[fileOf(id)]).map((c) => `${SECTION[id].title}: ${c}`))
   const issues = problems(draft.files)
-  const nothing = !changed.length && !draft.deletes?.length
+  const nothing = !changed.length && !draft.deletes?.length && !draft.resume
+  const onlyResume = !!draft.resume && !changed.length && !draft.deletes?.length
   const go = async () => {
     setErr(''); setLive(null)
     try {
+      if (draft.resume) {
+        setPhase('Putting the new résumé in Google Drive…')
+        const blob = await getFile(RESUME_DRAFT); if (!blob) throw new Error('The résumé PDF you picked is missing from this device. Pick it again under Content.')
+        await api('resume', { data: await toBase64(blob) })
+        setDraft((d) => { const n = { ...d }; delete n.resume; return n }) // done: a retry won't send it again
+        if (onlyResume) { clearDraft(); dropFiles().catch(() => {}); setPhase(null); setLive({ state: 'success', resume: true }); onDone(); return }
+      }
       const done = []
       for (let i = 0; i < uploads.length; i++) {
         setPhase(`Uploading files (${i + 1} of ${uploads.length})…`)
@@ -713,19 +744,20 @@ function Publish({ draft, setDraft, changed, onDone, onDiscard, env }) {
   return <div className="adm-page">
     <Header title="Publish"/>
     {live ? <div className={`adm-result ${live.state}`}>
-      {live.state === 'success' ? <>{ICON.check}<b>{live.local ? 'Saved to your files' : 'Live on your site'}</b><p>{live.local ? 'The dev server has already reloaded with your changes.' : 'Open your site to see the changes. If you had it open, reload it.'}</p><a className="adm-btn primary" href="/" target="_blank" rel="noreferrer">View site {ICON.out}</a></>
+      {live.state === 'success' ? <>{ICON.check}<b>{live.resume ? 'New résumé is live' : live.local ? 'Saved to your files' : 'Live on your site'}</b><p>{live.resume ? 'It’s in Google Drive now. The files on the shelf and the computer show it from the next page load.' : live.local ? 'The dev server has already reloaded with your changes.' : 'Open your site to see the changes. If you had it open, reload it.'}</p><a className="adm-btn primary" href="/" target="_blank" rel="noreferrer">View site {ICON.out}</a></>
         : live.state === 'failure' ? <><b>The build failed</b><p>Your changes are saved on GitHub, but Vercel couldn’t build the site, so visitors still see the previous version. Check the deployment in Vercel.</p></>
         : <><b>Still building</b><p>It’s taking longer than usual. Your changes are saved; they’ll appear when Vercel finishes.</p></>}
     </div>
       : nothing ? <div className="adm-empty"><p>No changes yet. Edit something under Content.</p></div>
       : <>
-        <Changes draft={draft} setDraft={setDraft} changed={changed}/>
+        {changed.length > 0 && <Changes draft={draft} setDraft={setDraft} changed={changed}/>}
+        {draft.resume && <p className="adm-note">Résumé: {draft.resume.name} replaces the live one in Google Drive.</p>}
         {(draft.deletes?.length > 0 || uploads.length > 0) && <p className="adm-note">{[draft.deletes?.length > 0 && `${draft.deletes.length} photo file${draft.deletes.length > 1 ? 's' : ''} will be deleted`, uploads.length > 0 && `${uploads.length} new file${uploads.length > 1 ? 's' : ''} will be uploaded`].filter(Boolean).join(' · ')}</p>}
         {issues.length > 0 && <div className="adm-warn">{issues.map((x) => <p key={x}>{x}</p>)}</div>}
         {draft.latest && draft.latest !== draft.base && <p className="adm-note">The site has changed since you started this draft. Publishing keeps both, unless you edited the same part.</p>}
         <div className="adm-fields"><label className="adm-field">{<span className="adm-label">Note (optional)</span>}<input className="adm-input" placeholder={notes[0] || 'What changed'} value={msg} onChange={(e) => setMsg(e.target.value)}/></label></div>
         {err && <p className="adm-err">{err}</p>}
-        <button className="adm-btn primary wide" disabled={!!phase || issues.length > 0} onClick={go}>{phase || (env?.local ? 'Save to files' : 'Publish')}</button>
+        <button className="adm-btn primary wide" disabled={!!phase || issues.length > 0} onClick={go}>{phase || (env?.local && !onlyResume ? 'Save to files' : 'Publish')}</button>
         {!phase && <button className="adm-btn wide discard" onClick={() => { if (window.confirm('Discard all unpublished changes?')) onDiscard() }}>{ICON.trash}Discard all changes</button>}
       </>}
   </div>
