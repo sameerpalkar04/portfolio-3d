@@ -2368,3 +2368,27 @@ body.panel-out .bar-panel{animation:panel-out .15s cubic-bezier(.4,0,1,1) both;p
 /* the bar greying out (Nate's "Need me?" hello, the walkthrough) and coming back: a fade, not a switch */
 .bar-spots button,.bar-btn,.bar-icon,.bar-open,.fab-menu,.fab-action{transition:opacity .3s ease,color .25s ease,background-color .25s ease,border-color .25s ease,box-shadow .25s ease,transform .2s ease}
 @media (prefers-reduced-motion:reduce){.bar-spots button,.bar-btn,.bar-icon,.bar-open,.fab-menu,.fab-action,.ob-btn{transition:none}}
+
+/* Nate's answer card: minimise sits beside the X (a quiet grey, not the X's red); the card shrinks its text to fit above the keyboard */
+.nate-buddy .nate-x.nate-min{margin-left:auto}
+.nate-buddy .nate-min+.nate-x{margin-left:6px}
+.nate-buddy .nate-x.nate-min:hover,.nate-buddy .nate-x.nate-min:focus-visible{background:#dcdfe3;color:#1f2226;box-shadow:none}
+.nate-buddy.is-touch .nate-box p{min-height:0;flex:0 1 auto}
+.nate-bubble.has-news::after{content:'';position:absolute;top:1px;right:1px;width:12px;height:12px;border-radius:50%;background:#e2673f;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+
+/* phones: Nate tucked off the side of the screen (a tab with an arrow), and the drop he becomes as he's pulled back in */
+.nate-tab{position:fixed;transition:top 0s;width:24px;height:52px;padding:0;border:0;display:grid;place-items:center;background:#e2673f;color:#fff;pointer-events:auto;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;box-shadow:0 0 0 3px #fff,0 6px 16px rgba(0,0,0,.25)}
+.nate-tab.is-left{left:0;border-radius:0 26px 26px 0}
+.nate-tab.is-right{right:0;border-radius:26px 0 0 26px}
+.nate-tab.is-left svg{margin-left:-3px}.nate-tab.is-right svg{margin-right:-3px}
+.nate-tab::before{content:'';position:absolute;inset:-5px;border-radius:inherit;border:2px solid rgba(226,103,63,.45);opacity:0;animation:nate-bubble-pulse 1.8s ease-out 1s infinite}
+.nate-tab.has-news::after{content:'';position:absolute;top:-3px;width:10px;height:10px;border-radius:50%;background:#e2673f;border:2px solid #fff}
+.nate-tab.is-left.has-news::after{right:-4px}.nate-tab.is-right.has-news::after{left:-4px}
+.nate-drop{position:fixed;height:64px;pointer-events:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.22))}
+.nate-drop.is-left{left:0}.nate-drop.is-right{right:0}
+.nate-drop svg{position:absolute;top:0;left:0;overflow:visible}
+.nate-drop-face{position:absolute;top:19px;width:26px;height:26px;display:grid;place-items:center;color:#fff;transform-origin:center}
+@media (prefers-reduced-motion:reduce){.nate-tab::before{animation:none}}
+/* phones: while Nate's text box or his answer card is up, the joystick steps out of the way (it fades back in when
+   he folds into the bubble or is closed) */
+body.nate-open .office-hud .joystick,body.nate-card .office-hud .joystick{animation:none;opacity:0;transform:scale(.88);pointer-events:none;transition:opacity .15s ease,transform .15s ease}

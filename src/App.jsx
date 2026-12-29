@@ -234,6 +234,23 @@ function HelpPanel({ moveMode }) {
 // The AI assistant button: beside the bar on a laptop, beside the menu button on a phone. The assistant
 // itself isn't built yet, so for now it says so.
 // Nate's mark — Sameer's exact vector (AI_Vector.svg), background dropped, drawn in white (currentColor)
+// Nate being pulled in from the edge, as a drop of water: the body clings to the edge, a neck forms and thins,
+// and his head (the bubble) swells at the end of it. d is how far the finger is from the edge.
+function NateDrop({ side, d, y }) {
+  const L = Math.max(24, d + 26), t = clampN((L - 58) / 64, 0, 1)
+  const r = Math.min(26, L * .62), hx = Math.max(r * .4, L - r), cy = 32
+  const base = 2 * r + (34 - 2 * r) * t, neck = 2 * r + (9 - 2 * r) * Math.min(1, t * 1.25), mx = Math.max(2, (hx - r * .5) * .55)
+  const path = `M0 ${cy - base / 2} C${mx * .5} ${cy - base / 2} ${mx * .6} ${cy - neck / 2} ${mx} ${cy - neck / 2} C${(mx + hx) / 2} ${cy - neck / 2} ${hx - r * .7} ${cy - r} ${hx} ${cy - r} A${r} ${r} 0 1 1 ${hx} ${cy + r} C${hx - r * .7} ${cy + r} ${(mx + hx) / 2} ${cy + neck / 2} ${mx} ${cy + neck / 2} C${mx * .6} ${cy + neck / 2} ${mx * .5} ${cy + base / 2} 0 ${cy + base / 2} Z`
+  const w = L + 40
+  return <div className={`nate-drop is-${side}`} style={{ top: y - 6, width: w }} aria-hidden="true">
+    <svg viewBox={`0 0 ${w} 64`} width={w} height="64" style={side === 'right' ? { transform: 'scaleX(-1)' } : undefined}>
+      <path d={path} fill="#e2673f" stroke="#fff" strokeWidth="3" strokeLinejoin="round"/>
+      {/* the way he's coming: an arrow just ahead of him, fading as he's about to pop free */}
+      <path d={`M${L + 10} ${cy - 7}l7 7-7 7`} fill="none" stroke="#e2673f" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" opacity={Math.max(0, 1 - t * 1.1)}/>
+    </svg>
+    <span className="nate-drop-face" style={side === 'left' ? { left: hx - 13, transform: `scale(${r / 26})` } : { right: hx - 13, transform: `scale(${r / 26})` }}><AiIcon size={26}/></span>
+  </div>
+}
 const AiIcon = ({ size = 24 }) => <svg className="ai-mark" viewBox="71 65 620 620" width={size} height={size} fill="currentColor" aria-hidden="true">
   <path d="M486.123 215.332C521.833 212.842 562.937 217.38 597.654 225.704C617.628 230.492 652.297 241.686 662.712 260.127C678.24 287.634 639.579 315.391 619.6 326.488L616.814 318.535C630.321 310.345 656.436 292.143 656.277 274.63C656.123 257.413 617.793 253.353 606.012 252.647C551.781 249.401 497.928 263.42 445.736 276.367C420.172 282.825 394.516 288.935 368.787 294.697C329.548 303.48 289.887 310.253 249.958 314.991C208.984 321.555 156.614 320.284 119.749 340.707C75.7211 365.099 133.31 385.289 153.921 390.457L154.373 399.507C136.599 395.606 116.788 389.734 102.776 377.825C84.6528 362.421 91.3789 340.619 105.618 325.716C123.271 307.24 147.093 295.269 170.394 285.507C208.065 270.242 248.218 259.431 287.752 249.945C352.009 234.526 420.055 218.247 486.123 215.332Z"/>
   <path d="M444.762 88.4944C461.827 88.9444 470.007 100.363 478.843 113.252C485.382 122.79 491.181 132.836 496.992 142.829C507.033 160.09 516.824 177.492 526.37 195.031C524.968 194.35 523.547 193.703 522.114 193.092C510.077 187.93 491.977 185.311 478.616 184.353C402.697 178.912 321.243 197.876 251.26 225.781C233.278 233.278 208.357 244.305 194.051 257.094C199.661 231.964 213.197 180.974 223.527 158.813C227.581 149.888 232.813 141.546 239.083 134.011C267.365 100.427 305.424 95.9902 346.399 100.538C361.319 102.195 376.683 104.123 391.657 103.097C411.477 101.739 425.56 90.0827 444.762 88.4944Z"/>
@@ -434,6 +451,13 @@ function uiRects(kb = 0) {
   }
   return out
 }
+// everything in a box except one element (and what leads to it): for fading the rest around it
+function fadeAllBut(root, keep) {
+  const out = []
+  const walk = (n) => { for (const c of n.children) { if (c === keep) continue; if (keep && c.contains(keep)) walk(c); else out.push(c) } }
+  if (root) walk(root)
+  return out
+}
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v))
 const hitArea = (a, rs, pad = 8) => rs.reduce((t, r) => t + Math.max(0, Math.min(a.x + a.w, r.right + pad) - Math.max(a.x, r.left - pad)) * Math.max(0, Math.min(a.y + a.h, r.bottom + pad) - Math.max(a.y, r.top - pad)), 0)
 // the first spot (in order of preference) that covers nothing; failing that, the one that covers least
@@ -494,9 +518,12 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
   const [tick, setTick] = useState(0) // bumps when something of the site's moved under him
   const [hold, setHold] = useState(null) // phones: the finger, while a press is filling
   const [kb, setKb] = useState(0) // phones: how much of the screen the keyboard covers (0 when it's down)
+  const foldNow = useRef(null), minNow = useRef(null) // (fold / minimise, for the tap handler set up before them)
   const [tapHint, setTapHint] = useState(null) // phones: 'press and hold to close', after a tap while he's up
   const modeRef = useRef(mode); modeRef.current = mode
   const ansRef = useRef(ans); ansRef.current = ans
+  // minimised: the answer card folded into the bubble with the conversation kept, so tapping him brings it back
+  const parked = useRef(false)
   const hlRef = useRef(null)
 
   // while he's being asked, the keyboard is his (the room and close-ups ignore it)
@@ -525,7 +552,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
     if (locked) return
     setAt(null); setAns(null); setText(''); setMode('ask')
   }, [locked])
-  const close = useCallback(() => { setMode('idle'); setAns(null); setText(''); moved.current = false }, [])
+  const close = useCallback(() => { parked.current = false; setMode('idle'); setAns(null); setText(''); moved.current = false }, [])
   // dragging: the phone bubble, and the laptop pill. A press that doesn't travel stays a plain tap / click.
   const moved = useRef(false) // the pill was put somewhere by hand: leave it there
   const [dragging, setDragging] = useState(false)
@@ -539,7 +566,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
       if (!live && Math.hypot(dx, dy) < 6) return
       if (!live) { live = true; setDragging(true); try { el.setPointerCapture(e.pointerId) } catch { /* fine */ } }
       ev.preventDefault()
-      onMove({ x: clampN(from.x + dx, 8, window.innerWidth - size.w - 8), y: clampN(from.y + dy, 8, window.innerHeight - size.h - 8) })
+      onMove({ x: size.loose ? clampN(from.x + dx, 14 - size.w, window.innerWidth - 14) : clampN(from.x + dx, 8, window.innerWidth - size.w - 8), y: clampN(from.y + dy, 8, window.innerHeight - size.h - 8) })
     }
     const up = () => {
       window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up)
@@ -568,14 +595,16 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
       const mine = e.target === input.current
       if (!mine && e.target?.closest?.('input,textarea,select,[contenteditable="true"]')) return
       if (md === 'ask' || md === 'busy') { if (mine && (input.current.value || e.shiftKey)) return; e.preventDefault(); close(); return }
-      e.preventDefault(); open()
+      e.preventDefault()
+      if (md === 'bubble' && parked.current && ansRef.current) { restoreRef.current?.(); return }
+      open()
     }
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   }, [open, close])
   // laptop: a click anywhere outside him closes him, like Esc (phones: a tap doesn't; pressing and holding again does)
   const helloNow = useRef(hello); helloNow.current = hello
   useEffect(() => {
-    if (mode === 'idle' || touch) return undefined
+    if (mode === 'idle' || mode === 'bubble' || touch) return undefined
     const down = (e) => {
       if (modeRef.current === 'hello' && helloNow.current?.sticky) return // the paper-toss how-to stays put while you click to turn and aim
       if (!e.target?.closest?.('.nate-pill-wrap, .nate-box, .nate-bubble') && !guideEl.current?.contains(e.target)) close()
@@ -590,8 +619,11 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
     if (!touch) return undefined
     let t = 0, start = null
     const cancel = (e) => {
-      // a quick tap (not on a button) while he's up: a short reminder of how to close him
-      if (e?.type === 'pointerup' && start && t && modeRef.current !== 'idle' && !start.onControl) {
+      // a quick tap (not on a button) while he's up: the text box folds back into the bubble, the answer card
+      // minimises into it (the conversation kept); otherwise a short reminder that holding closes him
+      if (e?.type === 'pointerup' && start && t && !start.onControl && (modeRef.current === 'ask' || modeRef.current === 'answer')) {
+        if (modeRef.current === 'ask') foldNow.current?.(); else minNow.current?.()
+      } else if (e?.type === 'pointerup' && start && t && modeRef.current !== 'idle' && !start.onControl) {
         const p = { x: start.x, y: start.y }
         setTapHint({ ...pickSpot(210, 34, [{ x: p.x - 105, y: p.y - 70 }, { x: p.x - 105, y: p.y + 36 }, { x: p.x - 220, y: p.y - 17 }, { x: p.x + 12, y: p.y - 17 }], uiRects()), k: Date.now() })
       }
@@ -620,7 +652,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
           { x: rc.x - S / 2, y: rc.y - S / 2 }, { x: f.x - S / 2, y: f.y - S - 34 }, { x: f.x - S - 30, y: f.y - S - 20 }, { x: f.x + 30, y: f.y - S - 20 },
           { x: f.x - S - 34, y: f.y - S / 2 }, { x: f.x + 34, y: f.y - S / 2 }, { x: f.x - S / 2, y: f.y + 34 },
         ], uiRects())
-        t = 0; start = null; setHold(null); navigator.vibrate?.(12); setAns(null); setText(''); setBub({ x: best.x, y: best.y, fx: rc.x - best.x - S / 2, fy: rc.y - best.y - S / 2 }); setMode('bubble')
+        t = 0; start = null; setHold(null); navigator.vibrate?.(12); parked.current = false; setAns(null); setText(''); setBub({ x: best.x, y: best.y, fx: rc.x - best.x - S / 2, fy: rc.y - best.y - S / 2 }); setMode('bubble')
       }, HOLD_MS)
     }
     // the room: after the 3D scene has had its say (a press on the paper is the paper's, not Nate's)
@@ -714,13 +746,14 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
   const [follow, setFollow] = useState('')
   const [followBusy, setFollowBusy] = useState(false)
   const followRef = useRef(null)
-  useEffect(() => { if (mode !== 'answer') { setFollow(''); setFollowBusy(false) } }, [mode])
+  useEffect(() => { if (mode !== 'answer' && !(mode === 'bubble' && parked.current)) { setFollow(''); setFollowBusy(false) } }, [mode])
   const sendFollow = async () => {
     const v = follow.trim(); if (!v || followBusy) return
     setFollowBusy(true)
     const r = await onAsk(v) || { reply: 'Something went wrong on my end. Try asking again?', error: true }
-    if (modeRef.current !== 'answer') return
-    if (r.steps) { setFollow(''); setFollowBusy(false); startGuide(r.steps, v); return }
+    const away = modeRef.current === 'bubble' && parked.current
+    if (modeRef.current !== 'answer' && !away) return
+    if (r.steps) { parked.current = false; setFollow(''); setFollowBusy(false); startGuide(r.steps, v); return }
     let ring = null
     if (room && r.target?.place) {
       const sp = spotAt?.(r.target.place)
@@ -728,6 +761,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
     }
     setAns((a) => ({ ...a, q: v, text: r.reply, error: !!r.error, ring: ring || (r.target ? null : a.ring) }))
     setFollow(''); setFollowBusy(false)
+    if (away) { setBub((b) => (b ? { ...b, news: true } : b)); return } // (the bubble shows a dot: there's a reply)
     window.setTimeout(() => followRef.current?.focus({ preventScroll: true }), 30)
   }
   // HOW-TO STEPS: he highlights one control at a time (an outline round it) with the step beside it. Using the
@@ -880,6 +914,19 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
   useLayoutEffect(() => {
     if (mode !== 'answer' || !ans || !boxRef.current) return
     const W = window.innerWidth, H = window.innerHeight, el = boxRef.current, w = el.offsetWidth, h = el.offsetHeight, gap = 18
+    if (touch) {
+      if (folding.current) return // (minimising: stay exactly where it is)
+      const rs = uiRects(kb)
+      let y = H - kb - 12 - h
+      for (let k = 0; k < 8; k++) {
+        const hit = rs.filter((r) => hitArea({ x: 16, y, w, h }, [r], 6) > 0)
+        if (!hit.length) break
+        y = Math.min(...hit.map((r) => r.top)) - 10 - h
+      }
+      const b = Math.round(H - Math.max(12, y) - h)
+      if (!boxAt || boxAt.b == null || Math.abs(boxAt.b - b) > 1) setBoxAt({ b, tail: null })
+      return
+    }
     const c = ans.ring || { ...ans.anchor, r: touch ? 10 : 6 }
     const rs = [...uiRects(), new DOMRect(c.x - c.r, c.y - c.r, c.r * 2, c.r * 2)]
     const cands = touch
@@ -908,7 +955,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
       if (mode === 'bubble') return
       if (mode === 'hello') { const el = helloRef.current, r = el?.getBoundingClientRect(); if (r && r.left > -1000 && hitArea({ x: r.left, y: r.top, w: r.width, h: r.height }, uiRects(), 2) > 0) setHelloAt(null); return }
       // phones: the pill keeps re-checking its spot, so it slides back down once whatever pushed it up is gone
-      if (touch && mode !== 'answer') { setTick((n) => n + 1); return }
+      if (touch && mode !== 'guide') { setTick((n) => n + 1); return }
       if (moved.current && mode !== 'answer') return // you put him there
       const el = mode === 'answer' ? boxRef.current : mode === 'guide' ? guideRef.current : pillRef.current; if (!el) return
       const r = el.getBoundingClientRect(); if (r.left < -1000) return
@@ -933,6 +980,100 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
     const a = el.animate([{ clipPath: `circle(${R}px at ${ox}px ${oy}px)` }, { clipPath: `circle(26px at ${ox}px ${oy}px)` }], { duration: 380, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' })
     a.onfinish = () => { folding.current = false; setMode((m) => (m === 'ask' ? 'bubble' : m)) }
   }, [])
+  // minimise: the card closes in to a circle round his face and the bubble takes over there; the conversation
+  // (and any follow-up still on its way) waits in it
+  const minimise = useCallback(() => {
+    const el = boxRef.current, face = el?.querySelector('.nate-box-head .nate-face')?.getBoundingClientRect(), box = el?.getBoundingClientRect()
+    followRef.current?.blur()
+    parked.current = true
+    const W = window.innerWidth, H = window.innerHeight
+    const cx = face?.width ? face.left + face.width / 2 : W - 46, cy = face?.width ? face.top + face.height / 2 : H * .5
+    setBub({ x: Math.round(clampN(cx - 26, 8, W - 60)), y: Math.round(clampN(cy - 26, 8, H - 60)), fx: 0, fy: 0, quiet: true })
+    if (!el || !face?.width || reducedMotion()) { setMode('bubble'); return }
+    folding.current = true
+    // softly: the words fade first, his little face swells to the bubble's size, and the card closes in round it,
+    // ending as exactly the bubble (orange face in a white ring), which then simply takes its place
+    const ox = cx - box.left, oy = cy - box.top, R = Math.hypot(Math.max(ox, box.width - ox), Math.max(oy, box.height - oy)) + 8
+    const soft = 'cubic-bezier(.45,0,.15,1)', D = 600, fEl = el.querySelector('.nate-box-head .nate-face'), s = 52 / (face.width || 20)
+    fadeAllBut(el, fEl).forEach((n) => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }))
+    el.parentElement?.querySelectorAll(':scope > .nate-loop').forEach((n) => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease-out', fill: 'forwards' })) // (the ring round what he pointed at)
+    fEl?.animate([{ transform: 'scale(1)', boxShadow: '0 0 0 0 #fff' }, { transform: `scale(${s})`, boxShadow: `0 0 0 ${3 / s}px #fff` }], { duration: D, easing: soft, fill: 'forwards' })
+    const a = el.animate([{ clipPath: `circle(${R}px at ${ox}px ${oy}px)` }, { clipPath: `circle(29px at ${ox}px ${oy}px)` }], { duration: D, easing: soft, fill: 'forwards' })
+    a.onfinish = () => { folding.current = false; setMode((m) => (m === 'answer' ? 'bubble' : m)) }
+  }, [])
+  // the bubble tapped: back to the minimised conversation if there is one, otherwise a fresh question
+  const bubNow = useRef(bub); bubNow.current = bub
+  const restore = useCallback(() => {
+    const b = bubNow.current
+    if (b) fromBub.current = { x: b.x + 26, y: b.y + 26 }
+    if (parked.current && ansRef.current) { parked.current = false; setAns((a) => ({ ...a, back: true })); setBoxAt(null); setMode('answer'); return }
+    parked.current = false; setAns(null); setAt(null); setMode('ask')
+  }, [])
+  const restoreRef = useRef(restore); restoreRef.current = restore
+  // phones: the bubble can be pushed off either side. More than half off when let go and it tucks away there,
+  // leaving a small tab with an arrow at the edge; pulling the tab in draws him out like a drop of water (it
+  // stretches from the edge, a neck forms and thins, and he pops free as a bubble that wobbles round)
+  const [pull, setPull] = useState(null) // { side, d, y } while the tab is being pulled
+  const tuckIfOff = useCallback(() => {
+    const W = window.innerWidth
+    setBub((b) => {
+      if (!b || b.stash) return b
+      const side = b.x < -18 ? 'left' : b.x > W - 34 ? 'right' : null
+      if (side) return { ...b, stash: side, pop: null, quiet: true, tucked: false }
+      if (b.x < 8 || b.x > W - 60) return { ...b, x: clampN(b.x, 8, W - 60) } // (partly off: back on)
+      return b
+    })
+  }, [])
+  const pullTab = (e) => {
+    if (e.button > 0 || !bub?.stash) return
+    e.preventDefault()
+    const side = bub.stash, W = window.innerWidth, H = window.innerHeight, sx = e.clientX, sy = e.clientY, y0 = bub.y
+    let popped = false, far = 0
+    const edgeD = (x) => (side === 'left' ? x : W - x)
+    const mv = (ev) => {
+      ev.preventDefault()
+      far = Math.max(far, Math.hypot(ev.clientX - sx, ev.clientY - sy))
+      const d = Math.max(0, edgeD(ev.clientX)), y = clampN(y0 + ev.clientY - sy, 8, H - 60)
+      if (!popped) {
+        // close to the edge: the tab just slides up and down it, staying tucked away
+        if (d < 40) { setPull(null); setBub((b) => (b.y === y ? b : { ...b, y })); return }
+        if (d < 96 && !reducedMotion()) { setPull({ side, d, y }); return }
+        popped = true; setPull(null); navigator.vibrate?.(8)
+        setBub((b) => ({ ...b, stash: null, quiet: false, news: b.news, pop: side, x: clampN(ev.clientX - 26, 8, W - 60), y: clampN(ev.clientY - 26, 8, H - 60) }))
+        return
+      }
+      setBub((b) => ({ ...b, x: clampN(ev.clientX - 26, -38, W - 14), y: clampN(ev.clientY - 26, 8, H - 60) }))
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up)
+      if (popped) { window.setTimeout(tuckIfOff, 0); return }
+      setPull(null)
+      if (far < 8) { // a tap on the tab: he slides out by himself
+        setBub((b) => ({ ...b, stash: null, quiet: false, pop: side, x: side === 'left' ? 12 : W - 64 }))
+      }
+    }
+    window.addEventListener('pointermove', mv, { passive: false }); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up)
+  }
+  // the card growing back out of the bubble, the same way the pill does
+  useLayoutEffect(() => {
+    const from = fromBub.current, el = boxRef.current
+    if (!from || !boxAt || mode !== 'answer' || !el) return
+    fromBub.current = null
+    const face = el.querySelector('.nate-box-head .nate-face')?.getBoundingClientRect(), box = el.getBoundingClientRect()
+    if (!face || !face.width || reducedMotion()) return
+    const ox = face.left + face.width / 2 - box.left, oy = face.top + face.height / 2 - box.top
+    const R = Math.hypot(Math.max(ox, box.width - ox), Math.max(oy, box.height - oy)) + 8
+    const fEl = el.querySelector('.nate-box-head .nate-face'), s = 52 / (face.width || 20)
+    el.animate([
+      { transform: `translate(${from.x - (box.left + ox)}px, ${from.y - (box.top + oy)}px)`, clipPath: `circle(29px at ${ox}px ${oy}px)` },
+      { transform: 'translate(0, 0)', clipPath: `circle(${R}px at ${ox}px ${oy}px)` },
+    ], { duration: 540, easing: GLIDE_EASE })
+    fEl?.animate([{ transform: `scale(${s})`, boxShadow: `0 0 0 ${3 / s}px #fff` }, { transform: 'scale(1)', boxShadow: '0 0 0 0 #fff' }], { duration: 540, easing: GLIDE_EASE })
+    fadeAllBut(el, fEl).forEach((n) => n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 200, easing: 'ease-out', fill: 'backwards' }))
+  }, [boxAt, mode])
+  // phones, card up: a menu opening waits for it to glide out of the way, as it does for the pill
+  useEffect(() => { const on = touch && mode === 'answer'; document.body.classList.toggle('nate-card', on); return () => document.body.classList.remove('nate-card') }, [touch, mode])
+  foldNow.current = fold; minNow.current = minimise
   // phones: open but left alone for 10 s (nothing typed), the box folds back into the bubble, right where his face
   // was in it; whatever was typed stays for when you tap him again
   useEffect(() => {
@@ -942,7 +1083,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
   }, [touch, mode, text, fold])
   // phones: a menu opening or closing under him (Work, Life, Settings…): he moves at once, not on the next check
   useEffect(() => {
-    if (!touch || (mode !== 'ask' && mode !== 'busy')) return undefined
+    if (!touch || (mode !== 'ask' && mode !== 'busy' && mode !== 'answer')) return undefined
     let raf = 0
     const mo = new MutationObserver((list) => {
       const panel = (n) => n.nodeType === 1 && (n.matches?.('.bar-panel') || n.querySelector?.('.bar-panel'))
@@ -974,26 +1115,36 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
   const glide = !placed.current || !at || dragging || reducedMotion() ? 'none' : touch ? `bottom ${GLIDE_MS}ms ${GLIDE_EASE}` : 'top .38s cubic-bezier(.2,.8,.2,1), left .38s cubic-bezier(.2,.8,.2,1)'
   const pillStyle = at ? (touch ? { left: 12, right: 12, bottom: at.b, top: 'auto', transition: glide } : { left: at.x, top: at.y, transition: glide }) : { left: -9999, top: 0, ...(touch ? { width: 'calc(100vw - 24px)' } : {}) }
   return <div ref={root} className={`nate-buddy${touch ? ' is-touch' : ''}`}>
-    <AnimatePresence custom={!!fromBub.current}>{mode === 'bubble' && bub && <motion.button key="bubble" className={`nate-bubble${dragging ? ' is-dragging' : ''}`} style={{ left: bub.x, top: bub.y }} aria-label="Ask Nate (drag to move)"
-      onPointerDown={(e) => drag(e, { x: bub.x, y: bub.y }, { w: 52, h: 52 }, (p) => setBub((b) => ({ ...b, ...p })), e.pointerType === 'touch' ? null : () => { tapAt.current = performance.now(); fromBub.current = { x: bub.x + 26, y: bub.y + 26 }; setAt(null); setMode('ask') })}
+    <AnimatePresence custom={fromBub.current ? 'hand' : bub?.stash || ''}>{mode === 'bubble' && bub && !bub.stash && <motion.button key="bubble" className={`nate-bubble${dragging ? ' is-dragging' : ''}${bub.news ? ' has-news' : ''}`} style={{ left: bub.x, top: bub.y }} aria-label={parked.current && ans ? 'Back to your conversation with Nate (drag to move)' : 'Ask Nate (drag to move)'}
+      onPointerDown={(e) => drag(e, { x: bub.x, y: bub.y }, { w: 52, h: 52, loose: touch }, (p) => setBub((b) => ({ ...b, ...p })), e.pointerType === 'touch' ? null : () => { tapAt.current = performance.now(); restore() }, touch ? tuckIfOff : undefined)}
       onTouchStart={(e) => { const t = e.touches[0]; touch0.current = t ? { x: t.clientX, y: t.clientY } : null }}
       onTouchEnd={(e) => {
         const t = e.changedTouches[0], s0 = touch0.current
         if (!t || !s0 || Math.hypot(t.clientX - s0.x, t.clientY - s0.y) >= 6) return // a drag
-        e.preventDefault(); tapAt.current = performance.now(); fromBub.current = { x: bub.x + 26, y: bub.y + 26 }; setAt(null); setMode('ask')
+        e.preventDefault(); tapAt.current = performance.now(); restore()
       }}
       // (a plain click, from a screen reader say, opens it too; not the click that ends a drag or follows a tap)
-      onClick={() => { const now = performance.now(); if (now - dragEndAt.current < 400 || now - tapAt.current < 400) return; fromBub.current = { x: bub.x + 26, y: bub.y + 26 }; setAt(null); setMode('ask') }}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fromBub.current = { x: bub.x + 26, y: bub.y + 26 }; setAt(null); setMode('ask') } }}
+      onClick={() => { const now = performance.now(); if (now - dragEndAt.current < 400 || now - tapAt.current < 400) return; restore() }}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); restore() } }}
       // a droplet: it beads up under the finger, rises, swells past its size and settles with a soft wobble
       // (folded back from the box: it's simply there, the box having closed in to it; Reduce Motion: a fade)
-      initial={bub.quiet ? false : reducedMotion() ? { opacity: 0 } : { opacity: 0, x: bub.fx, y: bub.fy, scaleX: .18, scaleY: .18 }}
-      animate={bub.quiet || reducedMotion() ? { opacity: 1, x: 0, y: 0, scaleX: 1, scaleY: 1 } : { opacity: [0, 1, 1, 1, 1], x: [bub.fx, bub.fx * .35, 0, 0, 0], y: [bub.fy, bub.fy * .35, 0, 0, 0], scaleX: [.18, .62, 1.14, .95, 1], scaleY: [.18, .8, .88, 1.04, 1] }}
+      initial={bub.quiet ? false : reducedMotion() ? { opacity: 0 } : bub.pop ? { opacity: 1, x: bub.pop === 'left' ? -18 : 18, y: 0, scaleX: 1.32, scaleY: .74 } : { opacity: 0, x: bub.fx, y: bub.fy, scaleX: .18, scaleY: .18 }}
+      animate={bub.quiet || reducedMotion() ? { opacity: 1, x: 0, y: 0, scaleX: 1, scaleY: 1 } : bub.pop ? { opacity: 1, x: 0, y: 0, scaleX: [1.32, .86, 1.07, .98, 1], scaleY: [.74, 1.14, .95, 1.02, 1] } : { opacity: [0, 1, 1, 1, 1], x: [bub.fx, bub.fx * .35, 0, 0, 0], y: [bub.fy, bub.fy * .35, 0, 0, 0], scaleX: [.18, .62, 1.14, .95, 1], scaleY: [.18, .8, .88, 1.04, 1] }}
       // opening: the box grows out of it right here, so it hands over at once; sent away: it shrinks off
-      variants={{ gone: (handover) => (handover ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, scaleX: .4, scaleY: .4, transition: { duration: .22, ease: [.4, 0, 1, 1] } }) }} exit="gone"
-      transition={bub.quiet || reducedMotion() ? { duration: .18 } : { duration: .78, times: [0, .32, .6, .8, 1], ease: [.22, .9, .3, 1] }}>
+      variants={{ gone: (how) => (how === 'hand' ? { opacity: 0, transition: { duration: 0 } }
+        // tucked away: it squeezes flat against the edge as it goes
+        : how === 'left' || how === 'right' ? { x: how === 'left' ? -34 : 34, scaleX: .5, scaleY: 1.12, opacity: 0, transition: { duration: .24, ease: [.4, 0, 1, 1] } }
+        : { opacity: 0, scaleX: .4, scaleY: .4, transition: { duration: .22, ease: [.4, 0, 1, 1] } }) }} exit="gone"
+      transition={bub.quiet || reducedMotion() ? { duration: .18 } : bub.pop ? { duration: .62, times: [0, .3, .58, .8, 1], ease: [.22, .9, .3, 1] } : { duration: .78, times: [0, .32, .6, .8, 1], ease: [.22, .9, .3, 1] }}>
       <span className="nate-face is-bubble"><AiIcon size={28}/></span>
     </motion.button>}</AnimatePresence>
+    <AnimatePresence>{mode === 'bubble' && bub?.stash && !pull && <motion.button key={`tab-${bub.stash}`} type="button" className={`nate-tab is-${bub.stash}${bub.news ? ' has-news' : ''}`} style={{ top: bub.y }}
+      aria-label="Nate is tucked away: pull or tap to bring him back" onPointerDown={pullTab}
+      onTouchEnd={(e) => e.preventDefault()} onClick={(e) => { if (e.detail === 0) setBub((b) => ({ ...b, stash: null, quiet: false, pop: b.stash, x: b.stash === 'left' ? 12 : window.innerWidth - 64 })) }}
+      initial={bub.tucked ? false : { x: bub.stash === 'left' ? -24 : 24 }} animate={{ x: 0 }} onAnimationComplete={() => setBub((b) => (b && b.stash && !b.tucked ? { ...b, tucked: true } : b))} exit={{ opacity: 0, transition: { duration: .1 } }} transition={{ duration: .32, delay: .12, ease: [.2, .9, .3, 1.2] }}>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d={bub.stash === 'left' ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6'}/></svg>
+    </motion.button>}</AnimatePresence>
+    {pull && <NateDrop {...pull}/>}
     <AnimatePresence>{tapHint && <motion.span key={tapHint.k} className="nate-taphint" style={{ left: tapHint.x, top: tapHint.y }} role="status"
       initial={{ opacity: 0, y: 6, scale: .96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, transition: { duration: .2 } }} transition={{ duration: .22, ease: [.2, .8, .2, 1] }}>
       <HoldIcon/>Press and hold to close Nate</motion.span>}</AnimatePresence>
@@ -1021,7 +1172,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
       style={{ ...(guideAt ? { left: guideAt.x, top: guideAt.y } : { left: -9999, top: 0 }), width: touch ? 'calc(100vw - 32px)' : 300 }}
       initial={{ opacity: 0, scale: .97 }} animate={{ opacity: guideAt ? 1 : 0, scale: 1 }} exit={{ opacity: 0, transition: { duration: .14 } }} transition={{ duration: .2 }}>
       {guideAt?.tail && <span className={`nate-tail is-${guideAt.tail}`} style={guideAt.tail === 'left' || guideAt.tail === 'right' ? { top: guideAt.ty } : { left: guideAt.tx }} aria-hidden="true"/>}
-      <span className="nate-box-head"><span className="nate-face"><AiIcon size={13}/></span><b>Nate</b><span className="nate-step-n">Step {guide.i + 1} of {guide.steps.length}</span><button type="button" className="nate-x" onClick={close} aria-label="Close Nate" title="Close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
+      <span className="nate-box-head"><span className="nate-face"><AiIcon size={13}/></span><b>Nate</b>{guide.steps.length > 1 && <span className="nate-step-n">Step {guide.i + 1} of {guide.steps.length}</span>}<button type="button" className="nate-x" onClick={close} aria-label="Close Nate" title="Close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
       <AnimatePresence mode="wait"><motion.p key={guide.i} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: .16 }}>{guide.steps[guide.i].text}</motion.p></AnimatePresence>
       <div className="nate-guide-actions">
         {guide.i > 0 && <button type="button" className="nate-back" onClick={() => stepTo(guide.i - 1)}>Back</button>}
@@ -1053,10 +1204,12 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
     </motion.form>}</AnimatePresence>
     {mode === 'answer' && ans?.ring && <HandLoop x={ans.ring.x - ans.ring.r} y={ans.ring.y - ans.ring.r} w={ans.ring.r * 2} h={ans.ring.r * 2} pad={4} color="#e2673f" drawKey={Math.round(ans.ring.x + ans.ring.y)} delay={.2}/>}
     <AnimatePresence>{mode === 'answer' && ans && <motion.div key="box" ref={boxRef} className={`nate-box${ans.error ? ' is-error' : ''}`} role="status" aria-live="polite"
-      style={{ ...(boxAt ? { left: boxAt.left, top: boxAt.top, transition: boxGlide.current ? 'top .38s cubic-bezier(.2,.8,.2,1), left .38s cubic-bezier(.2,.8,.2,1)' : 'none' } : { left: -9999, top: 0 }), width: touch ? 'calc(100vw - 32px)' : boxWidth(ans.text) }}
-      initial={{ opacity: 0, y: 6 }} animate={{ opacity: boxAt ? 1 : 0, y: 0 }} exit={{ opacity: 0, transition: { duration: .12 } }} transition={{ duration: .22, delay: ans.ring ? .3 : 0 }}>
+      style={{ ...(boxAt ? (touch
+        ? { left: 16, bottom: boxAt.b, top: 'auto', maxHeight: window.innerHeight - (kb ? kb + 24 : 110), transition: boxGlide.current && !reducedMotion() ? `bottom ${GLIDE_MS}ms ${GLIDE_EASE}` : 'none' }
+        : { left: boxAt.left, top: boxAt.top, transition: boxGlide.current ? 'top .38s cubic-bezier(.2,.8,.2,1), left .38s cubic-bezier(.2,.8,.2,1)' : 'none' }) : { left: -9999, top: 0 }), width: touch ? 'calc(100vw - 32px)' : boxWidth(ans.text) }}
+      initial={ans.back ? false : { opacity: 0, y: 6 }} animate={{ opacity: boxAt ? 1 : 0, y: 0 }} exit={{ opacity: 0, transition: { duration: .12 } }} transition={{ duration: .22, delay: ans.ring ? .3 : 0 }}>
       {boxAt?.tail && <span className={`nate-tail is-${boxAt.tail}`} style={boxAt.tail === 'left' || boxAt.tail === 'right' ? { top: boxAt.ty } : { left: boxAt.tx }} aria-hidden="true"/>}
-      <span className="nate-box-head"><span className="nate-face"><AiIcon size={13}/></span><b>Nate</b>{ans.q && <small>· you asked “{ans.q.length > 42 ? ans.q.slice(0, 40) + '…' : ans.q}”</small>}<button type="button" className="nate-x" onClick={close} aria-label="Close Nate" title="Close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
+      <span className="nate-box-head"><span className="nate-face"><AiIcon size={13}/></span><b>Nate</b>{ans.q && <small>· you asked “{ans.q.length > 42 ? ans.q.slice(0, 40) + '…' : ans.q}”</small>}<button type="button" className="nate-x nate-min" onClick={minimise} aria-label="Minimise Nate (tap the bubble to come back)" title="Minimise"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 12h12"/></svg></button><button type="button" className="nate-x" onClick={close} aria-label="Close Nate" title="Close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
       <p>{ans.text}</p>
       <form className="nate-follow" onSubmit={(e) => { e.preventDefault(); sendFollow() }} onTouchEnd={touch ? (e) => { if (e.target.closest?.('button')) return; e.preventDefault(); followRef.current?.focus({ preventScroll: true }) } : undefined}>
         <TypeField touch={touch} inputRef={followRef} value={follow} onChange={setFollow} placeholder={followBusy ? 'Thinking…' : 'Ask a follow-up…'} label="Ask Nate a follow-up" readOnly={followBusy} onEnter={() => sendFollow()}/>
@@ -1136,7 +1289,7 @@ function BottomBar({ hour, auto, onHour, onAuto, hotspot: hotspotNow, onGo: goNo
     const b = document.body.classList; b.remove('panel-out')
     // phones, with Nate's box open: the menu is laid out but unseen while he glides up out of its way; it starts
     // fading in as he settles, so the two read as one movement
-    if (isTouch() && b.contains('nate-open') && !reducedMotion()) {
+    if (isTouch() && (b.contains('nate-open') || b.contains('nate-card')) && !reducedMotion()) {
       b.remove('panel-reveal'); b.add('panel-wait')
       window.clearTimeout(panelWaitT); panelWaitT = window.setTimeout(() => { b.remove('panel-wait'); b.add('panel-reveal'); panelWaitT = window.setTimeout(() => b.remove('panel-reveal'), 320) }, GLIDE_MS - 60)
     }
@@ -2665,6 +2818,7 @@ export default function App() {
     window.__nateHello = (kind = 'end') => setNateHello((h) => ({ n: h.n + 1, kind }))
     // dev only: skip the walkthrough (Nate is locked until it's done)
     window.__skipTour = () => { setShowCue(false); setShowExplore(false); setTourStep('done') }
+    window.__moveMode = (m) => setMoveMode(m) // dev only: 'joystick' | 'buttons'
   }, [])
   // only the control being taught is live; after "Start exploring" everything is
   useEffect(() => {
