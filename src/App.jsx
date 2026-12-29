@@ -472,7 +472,7 @@ function TypeField({ inputRef, value, onChange, placeholder, label, readOnly, on
   return <>
     {createPortal(<input id={id} ref={inputRef} className="kb-proxy" value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} enterKeyHint="send" autoComplete="off" readOnly={readOnly}
       onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onEnter() } }}/>, document.body)}
-    <span ref={shown} className={`kb-shown${focused ? ' is-focused' : ''}`} aria-hidden="true" onPointerDown={(e) => { e.preventDefault(); inputRef.current?.focus({ preventScroll: true }) }}>
+    <span ref={shown} className={`kb-shown${focused ? ' is-focused' : ''}`} aria-hidden="true" onTouchEnd={(e) => { e.preventDefault(); inputRef.current?.focus({ preventScroll: true }) }} onMouseDown={(e) => { e.preventDefault(); inputRef.current?.focus({ preventScroll: true }) }}>
       {value ? <><span>{value}</span><i className="kb-caret"/></> : <><i className="kb-caret"/><span className="kb-ph">{placeholder}</span></>}
     </span>
   </>
@@ -485,7 +485,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
   const input = useRef(null), boxRef = useRef(null), pillRef = useRef(null), root = useRef(null)
   const [mode, setMode] = useState('idle') // idle | hello (once, after the walkthrough) | bubble (phones: popped up where you held) | ask | busy | answer | guide (how-to steps)
   const [bub, setBub] = useState(null) // phones: where the bubble sits
-  const fromBub = useRef(null), folding = useRef(false) // the box growing out of / folding into the bubble
+  const fromBub = useRef(null), folding = useRef(false), touch0 = useRef(null) // the box growing out of / folding into the bubble
   const [text, setText] = useState('')
   const [at, setAt] = useState(null) // where the pill sits (laptop: by the cursor; phones: above the keyboard / bar)
   const [ans, setAns] = useState(null) // { q, text, links, error, ring: {x, y, r} | null, anchor: {x, y} }
@@ -975,7 +975,13 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
   const pillStyle = at ? (touch ? { left: 12, right: 12, bottom: at.b, top: 'auto', transition: glide } : { left: at.x, top: at.y, transition: glide }) : { left: -9999, top: 0, ...(touch ? { width: 'calc(100vw - 24px)' } : {}) }
   return <div ref={root} className={`nate-buddy${touch ? ' is-touch' : ''}`}>
     <AnimatePresence custom={!!fromBub.current}>{mode === 'bubble' && bub && <motion.button key="bubble" className={`nate-bubble${dragging ? ' is-dragging' : ''}`} style={{ left: bub.x, top: bub.y }} aria-label="Ask Nate (drag to move)"
-      onPointerDown={(e) => drag(e, { x: bub.x, y: bub.y }, { w: 52, h: 52 }, (p) => setBub((b) => ({ ...b, ...p })), () => { tapAt.current = performance.now(); fromBub.current = { x: bub.x + 26, y: bub.y + 26 }; setAt(null); setMode('ask') })}
+      onPointerDown={(e) => drag(e, { x: bub.x, y: bub.y }, { w: 52, h: 52 }, (p) => setBub((b) => ({ ...b, ...p })), e.pointerType === 'touch' ? null : () => { tapAt.current = performance.now(); fromBub.current = { x: bub.x + 26, y: bub.y + 26 }; setAt(null); setMode('ask') })}
+      onTouchStart={(e) => { const t = e.touches[0]; touch0.current = t ? { x: t.clientX, y: t.clientY } : null }}
+      onTouchEnd={(e) => {
+        const t = e.changedTouches[0], s0 = touch0.current
+        if (!t || !s0 || Math.hypot(t.clientX - s0.x, t.clientY - s0.y) >= 6) return // a drag
+        e.preventDefault(); tapAt.current = performance.now(); fromBub.current = { x: bub.x + 26, y: bub.y + 26 }; setAt(null); setMode('ask')
+      }}
       // (a plain click, from a screen reader say, opens it too; not the click that ends a drag or follows a tap)
       onClick={() => { const now = performance.now(); if (now - dragEndAt.current < 400 || now - tapAt.current < 400) return; fromBub.current = { x: bub.x + 26, y: bub.y + 26 }; setAt(null); setMode('ask') }}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fromBub.current = { x: bub.x + 26, y: bub.y + 26 }; setAt(null); setMode('ask') } }}
@@ -1033,7 +1039,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
       initial={touch ? false : { opacity: 0, scale: .94, y: 6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={touch && bub?.quiet ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, scale: .96, transition: { duration: .12 } }} transition={{ duration: .2, ease: [.2, .8, .2, 1] }}>
       <AnimatePresence initial={false}>{touch && chips && <motion.div key="chips" className="nate-chips-row" exit={reducedMotion() ? { opacity: 0, transition: { duration: .12 } } : { opacity: 0, y: 8, height: 0, marginBottom: -10, transition: { duration: .22, ease: [.4, 0, .2, 1] } }}>{ctx && <span className="nate-ctx">{ctx.label}</span>}{asks.slice(0, 2).map((q) => <button key={q} type="button" onClick={() => send(q)}>{q}</button>)}</motion.div>}</AnimatePresence>
       {!touch && <span className="nate-exit">Press N or Esc to exit</span>}
-      <label className="nate-pill">
+      <label className="nate-pill" onTouchEnd={touch ? (e) => { if (e.target.closest?.('button')) return; e.preventDefault(); input.current?.focus({ preventScroll: true }) } : undefined}>
         <span className="nate-face is-big"><AiIcon size={touch ? 26 : 22}/></span>
         <TypeField touch={touch} inputRef={input} value={text} onChange={setText} placeholder={ctx ? 'Ask about this…' : 'Ask Nate anything…'} label="Ask Nate" readOnly={mode === 'busy'} onEnter={() => send()}/>
         {mode === 'busy'
@@ -1052,7 +1058,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
       {boxAt?.tail && <span className={`nate-tail is-${boxAt.tail}`} style={boxAt.tail === 'left' || boxAt.tail === 'right' ? { top: boxAt.ty } : { left: boxAt.tx }} aria-hidden="true"/>}
       <span className="nate-box-head"><span className="nate-face"><AiIcon size={13}/></span><b>Nate</b>{ans.q && <small>· you asked “{ans.q.length > 42 ? ans.q.slice(0, 40) + '…' : ans.q}”</small>}<button type="button" className="nate-x" onClick={close} aria-label="Close Nate" title="Close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
       <p>{ans.text}</p>
-      <form className="nate-follow" onSubmit={(e) => { e.preventDefault(); sendFollow() }}>
+      <form className="nate-follow" onSubmit={(e) => { e.preventDefault(); sendFollow() }} onTouchEnd={touch ? (e) => { if (e.target.closest?.('button')) return; e.preventDefault(); followRef.current?.focus({ preventScroll: true }) } : undefined}>
         <TypeField touch={touch} inputRef={followRef} value={follow} onChange={setFollow} placeholder={followBusy ? 'Thinking…' : 'Ask a follow-up…'} label="Ask Nate a follow-up" readOnly={followBusy} onEnter={() => sendFollow()}/>
         {followBusy
           ? <span className="nate-typing" aria-label="Nate is thinking"><i/><i/><i/></span>
