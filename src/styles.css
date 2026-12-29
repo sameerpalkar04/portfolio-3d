@@ -2377,9 +2377,9 @@ body.panel-out .bar-panel{animation:panel-out .15s cubic-bezier(.4,0,1,1) both;p
 .nate-bubble.has-news::after{content:'';position:absolute;top:1px;right:1px;width:12px;height:12px;border-radius:50%;background:#e2673f;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 
 /* phones: Nate tucked off the side of the screen (a tab with an arrow), and the drop he becomes as he's pulled back in */
-.nate-tab{position:fixed;transition:top 0s;width:24px;height:52px;padding:0;border:0;display:grid;place-items:center;background:#e2673f;color:#fff;pointer-events:auto;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;box-shadow:0 0 0 3px #fff,0 6px 16px rgba(0,0,0,.25)}
-.nate-tab.is-left{left:0;border-radius:0 26px 26px 0}
-.nate-tab.is-right{right:0;border-radius:26px 0 0 26px}
+.nate-tab{position:fixed;transition:top 0s;width:36px;height:68px;padding:0;border:0;display:grid;place-items:center;background:#e2673f;color:#fff;pointer-events:auto;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;box-shadow:0 0 0 3px #fff,0 6px 16px rgba(0,0,0,.25)}
+.nate-tab.is-left{left:0;border-radius:0 34px 34px 0}
+.nate-tab.is-right{right:0;border-radius:34px 0 0 34px}
 .nate-tab.is-left svg{margin-left:-3px}.nate-tab.is-right svg{margin-right:-3px}
 .nate-tab::before{content:'';position:absolute;inset:-5px;border-radius:inherit;border:2px solid rgba(226,103,63,.45);opacity:0;animation:nate-bubble-pulse 1.8s ease-out 1s infinite}
 .nate-tab.has-news::after{content:'';position:absolute;top:-3px;width:10px;height:10px;border-radius:50%;background:#e2673f;border:2px solid #fff}

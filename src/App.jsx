@@ -544,7 +544,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
     if (!hello?.n) return undefined
     if (hello.kind === 'say' && modeRef.current !== 'idle' && modeRef.current !== 'hello') return undefined // he's busy talking with you
     setHelloAt(null); setMode('hello')
-    const t = window.setTimeout(() => setMode((m) => (m === 'hello' ? 'idle' : m)), hello.kind === 'start' ? 3800 : hello.kind === 'say' ? (hello.ms || (hello.long ? 5000 : 4500)) : touch ? 5600 : 3600)
+    const t = window.setTimeout(() => setMode((m) => (m === 'hello' ? 'idle' : m)), hello.kind === 'start' ? 3000 : hello.kind === 'say' ? (hello.ms || (hello.long ? 4000 : 3400)) : touch ? 3400 : 2800)
     return () => window.clearTimeout(t)
   }, [hello])
 
@@ -561,7 +561,9 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
     if (e.button > 0) return
     const sx = e.clientX, sy = e.clientY, el = e.currentTarget
     let live = false
+    const trail = [] // the last few moves, for how fast it was going when let go (a flick)
     const mv = (ev) => {
+      trail.push({ x: ev.clientX, y: ev.clientY, t: performance.now() }); if (trail.length > 6) trail.shift()
       const dx = ev.clientX - sx, dy = ev.clientY - sy
       if (!live && Math.hypot(dx, dy) < 6) return
       if (!live) { live = true; setDragging(true); try { el.setPointerCapture(e.pointerId) } catch { /* fine */ } }
@@ -571,7 +573,10 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
     const up = () => {
       window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up)
       setDragging(false); if (live) dragEndAt.current = performance.now()
-      if (!live) onTap?.(); else onDrop?.()
+      if (!live) { onTap?.(); return }
+      const now = performance.now(), recent = trail.filter((p) => now - p.t < 90), a = recent[0], b = recent[recent.length - 1]
+      const dt = a && b ? Math.max(16, b.t - a.t) : 0
+      onDrop?.(dt ? { vx: (b.x - a.x) / dt, vy: (b.y - a.y) / dt } : { vx: 0, vy: 0 })
     }
     window.addEventListener('pointermove', mv, { passive: false }); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up)
   }
@@ -1014,12 +1019,14 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
   // leaving a small tab with an arrow at the edge; pulling the tab in draws him out like a drop of water (it
   // stretches from the edge, a neck forms and thins, and he pops free as a bubble that wobbles round)
   const [pull, setPull] = useState(null) // { side, d, y } while the tab is being pulled
-  const tuckIfOff = useCallback(() => {
+  const tuckIfOff = useCallback((v) => {
     const W = window.innerWidth
+    const flick = v && Math.abs(v.vx) > .55 && Math.abs(v.vx) > Math.abs(v.vy) * 1.3 ? (v.vx < 0 ? 'left' : 'right') : null
     setBub((b) => {
       if (!b || b.stash) return b
+      if (flick) return { ...b, stash: flick, pop: null, quiet: true, tucked: false, fling: flick === 'left' ? b.x + 60 : W - b.x + 8 }
       const side = b.x < -18 ? 'left' : b.x > W - 34 ? 'right' : null
-      if (side) return { ...b, stash: side, pop: null, quiet: true, tucked: false }
+      if (side) return { ...b, stash: side, pop: null, quiet: true, tucked: false, fling: 0 }
       if (b.x < 8 || b.x > W - 60) return { ...b, x: clampN(b.x, 8, W - 60) } // (partly off: back on)
       return b
     })
@@ -1115,7 +1122,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
   const glide = !placed.current || !at || dragging || reducedMotion() ? 'none' : touch ? `bottom ${GLIDE_MS}ms ${GLIDE_EASE}` : 'top .38s cubic-bezier(.2,.8,.2,1), left .38s cubic-bezier(.2,.8,.2,1)'
   const pillStyle = at ? (touch ? { left: 12, right: 12, bottom: at.b, top: 'auto', transition: glide } : { left: at.x, top: at.y, transition: glide }) : { left: -9999, top: 0, ...(touch ? { width: 'calc(100vw - 24px)' } : {}) }
   return <div ref={root} className={`nate-buddy${touch ? ' is-touch' : ''}`}>
-    <AnimatePresence custom={fromBub.current ? 'hand' : bub?.stash || ''}>{mode === 'bubble' && bub && !bub.stash && <motion.button key="bubble" className={`nate-bubble${dragging ? ' is-dragging' : ''}${bub.news ? ' has-news' : ''}`} style={{ left: bub.x, top: bub.y }} aria-label={parked.current && ans ? 'Back to your conversation with Nate (drag to move)' : 'Ask Nate (drag to move)'}
+    <AnimatePresence custom={fromBub.current ? 'hand' : bub?.stash ? { side: bub.stash, fling: bub.fling || 0 } : ''}>{mode === 'bubble' && bub && !bub.stash && <motion.button key="bubble" className={`nate-bubble${dragging ? ' is-dragging' : ''}${bub.news ? ' has-news' : ''}`} style={{ left: bub.x, top: bub.y }} aria-label={parked.current && ans ? 'Back to your conversation with Nate (drag to move)' : 'Ask Nate (drag to move)'}
       onPointerDown={(e) => drag(e, { x: bub.x, y: bub.y }, { w: 52, h: 52, loose: touch }, (p) => setBub((b) => ({ ...b, ...p })), e.pointerType === 'touch' ? null : () => { tapAt.current = performance.now(); restore() }, touch ? tuckIfOff : undefined)}
       onTouchStart={(e) => { const t = e.touches[0]; touch0.current = t ? { x: t.clientX, y: t.clientY } : null }}
       onTouchEnd={(e) => {
@@ -1133,16 +1140,18 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
       // opening: the box grows out of it right here, so it hands over at once; sent away: it shrinks off
       variants={{ gone: (how) => (how === 'hand' ? { opacity: 0, transition: { duration: 0 } }
         // tucked away: it squeezes flat against the edge as it goes
-        : how === 'left' || how === 'right' ? { x: how === 'left' ? -34 : 34, scaleX: .5, scaleY: 1.12, opacity: 0, transition: { duration: .24, ease: [.4, 0, 1, 1] } }
+        // flicked: it keeps going the way it was thrown, stretched by the speed, and is gone off the side
+        : how?.fling ? { x: (how.side === 'left' ? -1 : 1) * how.fling, scaleX: [1, 1.28, 1.1], scaleY: [1, .8, .9], transition: { duration: .3, ease: [.25, .8, .35, 1] } }
+        : how?.side ? { x: how.side === 'left' ? -34 : 34, scaleX: .5, scaleY: 1.12, opacity: 0, transition: { duration: .24, ease: [.4, 0, 1, 1] } }
         : { opacity: 0, scaleX: .4, scaleY: .4, transition: { duration: .22, ease: [.4, 0, 1, 1] } }) }} exit="gone"
       transition={bub.quiet || reducedMotion() ? { duration: .18 } : bub.pop ? { duration: .62, times: [0, .3, .58, .8, 1], ease: [.22, .9, .3, 1] } : { duration: .78, times: [0, .32, .6, .8, 1], ease: [.22, .9, .3, 1] }}>
       <span className="nate-face is-bubble"><AiIcon size={28}/></span>
     </motion.button>}</AnimatePresence>
-    <AnimatePresence>{mode === 'bubble' && bub?.stash && !pull && <motion.button key={`tab-${bub.stash}`} type="button" className={`nate-tab is-${bub.stash}${bub.news ? ' has-news' : ''}`} style={{ top: bub.y }}
+    <AnimatePresence>{mode === 'bubble' && bub?.stash && !pull && <motion.button key={`tab-${bub.stash}`} type="button" className={`nate-tab is-${bub.stash}${bub.news ? ' has-news' : ''}`} style={{ top: bub.y - 8 }}
       aria-label="Nate is tucked away: pull or tap to bring him back" onPointerDown={pullTab}
       onTouchEnd={(e) => e.preventDefault()} onClick={(e) => { if (e.detail === 0) setBub((b) => ({ ...b, stash: null, quiet: false, pop: b.stash, x: b.stash === 'left' ? 12 : window.innerWidth - 64 })) }}
-      initial={bub.tucked ? false : { x: bub.stash === 'left' ? -24 : 24 }} animate={{ x: 0 }} onAnimationComplete={() => setBub((b) => (b && b.stash && !b.tucked ? { ...b, tucked: true } : b))} exit={{ opacity: 0, transition: { duration: .1 } }} transition={{ duration: .32, delay: .12, ease: [.2, .9, .3, 1.2] }}>
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d={bub.stash === 'left' ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6'}/></svg>
+      initial={bub.tucked ? false : { x: bub.stash === 'left' ? -38 : 38 }} animate={{ x: 0 }} onAnimationComplete={() => setBub((b) => (b && b.stash && !b.tucked ? { ...b, tucked: true } : b))} exit={{ opacity: 0, transition: { duration: .1 } }} transition={{ duration: .32, delay: .12, ease: [.2, .9, .3, 1.2] }}>
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d={bub.stash === 'left' ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6'}/></svg>
     </motion.button>}</AnimatePresence>
     {pull && <NateDrop {...pull}/>}
     <AnimatePresence>{tapHint && <motion.span key={tapHint.k} className="nate-taphint" style={{ left: tapHint.x, top: tapHint.y }} role="status"
@@ -2847,7 +2856,7 @@ export default function App() {
     try { if (localStorage.getItem('nate-closeup-tip')) return undefined } catch { /* private mode: just show it */ }
     const t = window.setTimeout(() => {
       try { localStorage.setItem('nate-closeup-tip', '1') } catch { /* fine */ }
-      setNateHello((h) => ({ n: h.n + 1, kind: 'say', text: touchUI ? 'Press and hold anywhere to ask me about this.' : 'Press N anytime to ask me about this.', ms: touchUI ? 5600 : 4200 }))
+      setNateHello((h) => ({ n: h.n + 1, kind: 'say', text: touchUI ? 'Press and hold anywhere to ask me about this.' : 'Press N anytime to ask me about this.', ms: touchUI ? 3600 : 3000 }))
     }, 1400)
     return () => window.clearTimeout(t)
   }, [systemOpen, camLanded, tourStep, tourOn, view, touchUI])
