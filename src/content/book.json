@@ -13,7 +13,7 @@
   },
   "chapters": [
     {
-      "id": "experience", "title": "Work experience", "layout": "experience", "classic": "Work experience",
+      "id": "experience", "title": "Work experience", "layout": "experience",
       "entries": [
         {
           "logo": "/about/oracle-tile.png", "logoAlt": "Oracle logo",
@@ -22,8 +22,7 @@
             "Working on Oracle’s Accounting Foundation Cloud Service (AFCS).",
             "Developing across the Data Integration Hub (DIH) and Sub Ledger Applications (SLA) modules.",
             "Implemented API test automation, making API testing faster and more reliable."
-          ],
-          "onClassic": true
+          ]
         }
       ]
     },
@@ -46,7 +45,7 @@
       ]
     },
     {
-      "id": "extracurriculars", "title": "Extracurriculars", "layout": "activities", "classic": "Extracurriculars",
+      "id": "extracurriculars", "title": "Extracurriculars", "layout": "activities",
       "entries": [
         {
           "logo": "/about/iste-logo.png?v=2", "logoAlt": "ISTE logo",
@@ -55,8 +54,7 @@
           "points": [
             "Directed publicity campaigns across platforms, driving 5,000+ student engagements.",
             "Led outreach for the Technica hackathon, coordinating a 40+ member team for seamless execution with 2,100+ participants."
-          ],
-          "onClassic": true, "classicOrder": 2
+          ]
         },
         {
           "role": "Core Committee Member", "date": "February 2023 – April 2024",
@@ -72,8 +70,7 @@
           "points": [
             "Led the digital design team for VIT’s flagship festival of 40,000+ people.",
             "Oversaw visual content strategy, promotions and multimedia coordination."
-          ],
-          "onClassic": true, "classicOrder": 1, "classicOrg": "Riviera 2026 · VIT Vellore"
+          ]
         },
         {
           "logo": "/about/riviera-mark.png", "logoAlt": "Riviera logo",

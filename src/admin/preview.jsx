@@ -10,6 +10,7 @@ import { PROJECTS } from '../projects'
 import ORIGINAL_AWARDS from '../content/awards.json'
 import RECTS from './frames.json'
 import '../styles.css'
+import '../ui/ui.css'
 import './preview.css'
 
 const PHOTO_URLS = Object.fromEntries(Object.entries(import.meta.glob('../photos/*.{jpg,jpeg,png,webp,JPG,JPEG,PNG}', { eager: true, query: '?url', import: 'default' })).map(([f, u]) => [f.replace(/^.*\//, ''), u]))

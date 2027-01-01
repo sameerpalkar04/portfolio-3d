@@ -18,8 +18,8 @@ function topWindow() {
 function closeUp(app) {
   switch (app) {
     case 'about': {
-      const p = txt('.book-pageno'), page = seenText('.book-page', 1600)
-      return `You're reading Sameer's book${p ? ` (${p.toLowerCase()})` : ''}: about him, his work experience, education and extracurriculars; the arrows turn the pages. The open pages read: ${page || '(not readable)'}`
+      const p = txt('.cu-count'), page = seenText('.book-page', 1600)
+      return `You're reading Sameer's book${p ? ` (page ${p})` : ''}: about him, his work experience, education and extracurriculars; the arrows in the bar turn the pages. The open pages read: ${page || '(not readable)'}`
     }
     case 'projects': {
       const w = topWindow()
@@ -34,12 +34,12 @@ function closeUp(app) {
     }
     case 'achievements': {
       const card = seenText('.cert-card, .cert-box', 900)
-      return card ? `You're looking at one of his certificates up close, with its details card: ${card}` : 'You\'re at the awards wall above the iMac: his hackathon certificates in frames. Pick one (they open with a details card); Next certificate steps through them.'
+      return card ? `You're looking at one of his certificates up close, with its details card: ${card}` : 'You\'re at the awards wall above the iMac: his hackathon certificates in frames. Pick one (they open with a details card); the arrows in the bar switch between the hackathon wins.'
     }
-    case 'resume': return `You're looking at Sameer's résumé (one page), with buttons to download it or open it in a new tab. It covers his education, projects, awards, technical skills and extracurriculars.`
+    case 'resume': return `You're looking at Sameer's résumé (one page), with buttons in the bar to download it or open it in a new tab. It covers his education, projects, awards, technical skills and extracurriculars.`
     case 'contact': return 'You\'re looking at the phone: its lock screen shows three notifications, his email (palkarsameer04@gmail.com), LinkedIn and GitHub. Tap one to get in touch.'
-    case 'music': { const s = txt('.np-dock-text b, .music-row.on b'); return `You're at the speaker: a list of the songs he keeps on repeat, each playable here with a Spotify link${s ? `; "${s}" is selected` : ''}. There's a disco button too. The list: ${seenText('.music-row', 600)}` }
-    case 'photos': { const c = txt('.cam-caption b'), d = txt('.cam-caption small'); return `You're flicking through the photos on his camera with the arrows${c ? `; this one is "${c}"${d ? ` (${d})` : ''}` : ''}.` }
+    case 'music': { const s = txt('.music-row.on b'); return `You're at the speaker: a list of the songs he keeps on repeat, each playable here with a Spotify link${s ? `; "${s}" is selected` : ''}. There's a disco button too. The list: ${seenText('.music-row', 600)}` }
+    case 'photos': { const c = txt('.cam-caption b'), d = txt('.cam-caption small'); return `You're flicking through the photos on his camera with the arrows in the bar${c ? `; this one is "${c}"${d ? ` (${d})` : ''}` : ''}.` }
     default: return 'You\'re in a close-up.'
   }
 }
@@ -47,14 +47,14 @@ function closeUp(app) {
 export function describeScreen({ scene, systemOpen, systemApp, touch, buttonsMode }) {
   if (systemOpen) return closeUp(systemApp)
   const parts = []
-  const panel = q('.bar-panel h4')?.textContent?.trim()
-  if (panel) parts.push(`The ${panel} menu is open.`)
+  const panel = q('.pm.open .ft span, .pd.open [role="dialog"]'), name = panel?.getAttribute('aria-label') || panel?.textContent?.trim()
+  if (name) parts.push(`The ${name} panel is open.`)
   const here = scene?.hotspotId?.()
   const seen = (scene?.inView?.() || []).map((v) => v.id).filter((id) => PLACES[id])
   if (here && PLACES[here]) parts.push(`You're right at ${PLACES[here].name} (${PLACES[here].opens}). ${touch ? 'Tap it, or INTERACT,' : 'Press INTERACT or Enter'} to open it.`)
   const others = seen.filter((id) => id !== here).slice(0, 5).map((id) => PLACES[id].name)
   if (others.length) parts.push(`${here ? 'Also in view' : 'In view'}: ${list(others)}.`)
   if (!here && !others.length) parts.push('You\'re in Sameer\'s office, but nothing to open is in view right now — try turning around.')
-  parts.push(touch ? (buttonsMode ? 'The bar at the bottom has Work, Life, Settings and Help.' : 'Walk with the joystick; ☰ has shortcuts.') : 'The bar at the bottom has shortcuts to every place.')
+  parts.push(touch ? (buttonsMode ? 'The bar at the bottom has Work, Life, Settings and Help.' : 'Walk with the joystick; the green menu button has shortcuts to every place.') : 'The bar at the bottom has Time of day (the sun and moon button), Instructions, Life and shortcuts to every place.')
   return parts.join(' ')
 }

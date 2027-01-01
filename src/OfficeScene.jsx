@@ -1096,16 +1096,16 @@ function createScene(canvas, handlers) {
     const W=canvas.clientWidth, Hh=canvas.clientHeight, aspect=W/Hh, fov=36, t=Math.tan(THREE.MathUtils.degToRad(fov/2))
     const portrait=aspect<1
     const toRoom=roomBounds.getCenter(new THREE.Vector3()).sub(target); toRoom.y=0; toRoom.normalize()
-    // distance: the speaker (≈ .2 m tall incl. perspective) fills ≈ 50% of the height, or ≈ 62% of the width on a phone
-    const dist=portrait?Math.max(.2/(.3*2*t),.14/(.62*2*t*aspect)):.2/(.7*2*t)
+    // distance: the speaker (≈ .2 m tall incl. perspective) fills ≈ 70% of the height; on a phone, the space above the songs
+    const dist=portrait?Math.max(.2/(.34*2*t),.14/(.74*2*t*aspect)):.2/(.7*2*t)
     const pitch=.42 // looking down a little
     const back=toRoom.clone().multiplyScalar(Math.cos(pitch)*dist)
     const pos=target.clone().add(back); pos.y+=Math.sin(pitch)*dist
     tmpM.lookAt(pos,target,new THREE.Vector3(0,1,0))
     const quat=new THREE.Quaternion().setFromRotationMatrix(tmpM)
     const right=new THREE.Vector3(1,0,0).applyQuaternion(quat), up=new THREE.Vector3(0,1,0).applyQuaternion(quat)
-    // move the camera so the speaker lands at x≈26% (laptop) or y≈25% from the top (phone)
-    if(portrait) pos.addScaledVector(up,-(.5-.17)*2*t*dist)
+    // move the camera so the speaker lands at x≈26% (laptop) or y≈23% from the top (phone)
+    if(portrait) pos.addScaledVector(up,-(.5-.23)*2*t*dist)
     else pos.addScaledVector(right,(.5-.26)*2*t*aspect*dist)
     return {pos,quat,fov,id:'music',pivot:target}
   }
@@ -1123,9 +1123,9 @@ function createScene(canvas, handlers) {
     const maxDist=back?Math.max(.4,back.distance+.05-.25):2
     if(window.matchMedia?.('(pointer: coarse)').matches&&H>W){
       // upright phone: up close, so the certificates are big enough to tap, and the wall wider than the
-      // screen: swipe sideways along it (wallPan, starting at its left end). The two cues sit above.
+      // screen: swipe sideways along it (wallPan, starting at its left end).
       const right=new THREE.Vector3(1,0,0).transformDirection(wall.matrixWorld), wUp=new THREE.Vector3(0,1,0).transformDirection(wall.matrixWorld)
-      const top=214, bottom=160, usable=(H-top-bottom)/H
+      const top=110, bottom=130, usable=(H-top-bottom)/H
       let tt=t, dist=(h*.5)/(tt*usable) // the whole height of the wall, top row to the zig-zag below
       if(dist>maxDist){dist=maxDist;tt=(h*.5)/(dist*usable)} // no room to back off: a wider lens instead
       const visHalf=tt*aspect*dist
@@ -1136,7 +1136,7 @@ function createScene(canvas, handlers) {
       tmpM.lookAt(pos,pos.clone().sub(n),wUp)
       return {pos,quat:new THREE.Quaternion().setFromRotationMatrix(tmpM),fov:THREE.MathUtils.radToDeg(2*Math.atan(tt)),id:'achievements'}
     }
-    const reserved=window.matchMedia?.('(pointer: coarse)').matches?150:166 // (laptop: the bar, and the cue above it)
+    const reserved=barRoom()
     const usable=(H-reserved-40)/H
     const dist=Math.min(maxDist,Math.max((h/2)/(t*usable*.92),(w/2)/(t*aspect*.92)))
     const pos=center.clone().addScaledVector(n,dist)
@@ -1168,16 +1168,15 @@ function createScene(canvas, handlers) {
     if(sideways()){
       // upright phone: the screen turned sideways so its long side runs down the phone, as big as fits
       // above the controls (its top on the right; the visitor is asked to rotate the phone)
-      const top=16, bottom=152, usable=(H-top-bottom)/H
+      const top=14, bottom=130, usable=(H-top-bottom)/H
       const dist=Math.max((sc.w/2)/(t*usable*.99),(sc.h/2)/(t*aspect*.98))
       const up=sc.R.clone().negate()
       const pos=sc.c.clone().addScaledVector(sc.n,dist).addScaledVector(sc.R,((bottom-top)/2/(H/2))*t*dist)
       tmpM.lookAt(pos,pos.clone().sub(sc.n),up)
       return {pos,quat:new THREE.Quaternion().setFromRotationMatrix(tmpM),fov,id:'projects',turn:true}
     }
-    // laptop: the screen fills the view above the bar; phone held sideways: clear of the buttons at the sides
-    // (phone sideways: BACK TO ROOM and the menu sit on the right, so the screen moves left of them)
-    const reserved=coarse?16:100, left=coarse?14:24, right=coarse?(W>H?168:14):24
+    // laptop: the screen fills the view above the bar; phone held sideways: left of the buttons in its corners
+    const reserved=coarse?16:barRoom()-4, left=coarse?14:24, right=coarse?(W>H?168:14):24
     const usable=(H-reserved-(coarse?12:28))/H, across=(W-left-right)/W
     const dist=Math.max((sc.h/2)/(t*usable),(sc.w/2)/(t*aspect*across))
     const pos=sc.c.clone().addScaledVector(sc.n,dist).addScaledVector(sc.U,-((reserved-(coarse?12:28))/2/(H/2))*t*dist)
@@ -1229,6 +1228,8 @@ function createScene(canvas, handlers) {
     if(!certSel){openCert(j);return}
     certSel=j; refocus(wallBackView(),certView(j)); handlers.onCert?.(j)
   }
+  // laptop: what the bar takes at the bottom (two rows of it when the window is too narrow for one)
+  const barRoom=()=>canvas.clientWidth<960?138:86
   const focusView=(id)=>{
     if(String(id).startsWith('cert:'))return certView(String(id).slice(5))
     if(id==='cert-back')return wallBackView()
@@ -1241,10 +1242,9 @@ function createScene(canvas, handlers) {
     const r={width:canvas.clientWidth,height:canvas.clientHeight}, fov=36, half=Math.tan(THREE.MathUtils.degToRad(fov/2))
     if(id==='about'&&sideways()){
       // upright phone: one page of the real book at a time, upright and filling the width (bookSide:
-      // -1 left page, 1 right page); the camera pans across as the pages turn. The cue sits above it,
-      // the controls below.
+      // -1 left page, 1 right page); the camera pans across as the pages turn.
       const up=new THREE.Vector3(0,0,-1).transformDirection(obj.matrixWorld); up.y=0; up.normalize()
-      const pw=spec.rect.w/2, pl=spec.rect.l, top=150, bottom=144, usable=(r.height-top-bottom)/r.height
+      const pw=spec.rect.w/2, pl=spec.rect.l, top=24, bottom=100, usable=(r.height-top-bottom)/r.height
       const h=Math.max((pw/2)/(half*(r.width/r.height)*.93),(pl/2)/(half*usable*.98))
       const c=new THREE.Vector3(bookSide*pw/2,spec.y,0).applyMatrix4(obj.matrixWorld)
       const shift=(((bottom-top)/2)/(r.height/2))*h*half
@@ -1254,7 +1254,7 @@ function createScene(canvas, handlers) {
       return {pos,quat:new THREE.Quaternion().setFromRotationMatrix(tmpM),fov,id}
     }
     const up=new THREE.Vector3(0,0,-1).transformDirection(obj.matrixWorld); up.y=0; up.normalize()
-    const reserved=window.matchMedia?.('(pointer: coarse)').matches?172:(r.width<=720?150:id==='about'?168:104) // keep clear of the bottom bar (and the book's arrows cue above it)
+    const reserved=window.matchMedia?.('(pointer: coarse)').matches?120:barRoom() // keep clear of the bottom bar
     const usableH=Math.max(200,r.height-reserved-40), screenFrac=usableH/r.height
     const hForLength=(spec.L/2)/(half*screenFrac*spec.fill), hForWidth=(spec.W/2)/(half*(r.width/r.height)*.92)
     const h=Math.max(hForLength,hForWidth)
@@ -1275,13 +1275,12 @@ function createScene(canvas, handlers) {
     const coarse=window.matchMedia?.('(pointer: coarse)').matches, turn=sideways()
     let d, lift
     if(turn){
-      // long side vertical: body ≈ 62% of the height (room for buttons above and below), ≈ 80% of the width
-      // long side vertical, as big as fits: full width, and the height above the bottom controls
-      const top=20, bottom=152, usable=(H-top-bottom)/H
-      const dH=(.105/2)/(t*usable*.96), dW=(.06/2)/(t*(W/H)*.9)
+      // long side vertical, as big as fits: the full width, up against the top (its controls take the other end)
+      const top=10, bottom=118, usable=(H-top-bottom)/H
+      const dH=(.105/2)/(t*usable*.96), dW=(.06/2)/(t*(W/H)*.99)
       d=Math.max(dH,dW); lift=(((bottom-top)/2)/(H/2))*d*t // centred in the space above the controls
     }else{
-      const reserved=coarse?172:(W<=720?150:104)
+      const reserved=coarse?172:barRoom()
       // body ≈ 62% of the view height, and narrow enough to leave room for the arrow buttons either side
       const side=2*(56+28), bodyFrac=Math.max(.42,Math.min(.62,(W-side)/W))
       // laptops: a bit bigger (≈ 64% of the height); phones keep the earlier size
@@ -1304,9 +1303,8 @@ function createScene(canvas, handlers) {
     const W=canvas.clientWidth, H=canvas.clientHeight, aspect=W/H, t=Math.tan(THREE.MathUtils.degToRad(camera.fov/2))
     const sw=FOLDER.sheetW, sh=sw*(resumePage?.aspect||1.4142)
     const coarse=window.matchMedia?.('(pointer: coarse)').matches, narrow=W<=720
-    // upright phone: the sheet uses the width, with the download button between it and the controls;
-    // laptop: the sheet as tall as fits above the bar, buttons on its right
-    const top=narrow?(coarse?100:24):28, bottom=resumeBottom??(narrow?(coarse?150:140):104), fW=narrow||resumeFull?.9:Math.min(.62,(W-400)/W)
+    // upright phone: the sheet uses the width; laptop: as tall as fits above the bar
+    const top=narrow?24:28, bottom=resumeBottom??(narrow?(coarse?100:140):104), fW=narrow||resumeFull?.9:Math.min(.62,(W-400)/W)
     const fH=(H-top-bottom)/H*.97
     const d0=Math.max((sh/2)/(t*fH),(sw/2)/(t*aspect*fW)), d=Math.max(d0,Math.min(d0*far,maxD))
     const q=camera.quaternion.clone()
@@ -1465,10 +1463,10 @@ function createScene(canvas, handlers) {
   // message instead of opening what's nearby, and arrows / WASD move the caret instead of walking
   const natesKeys=(event)=>document.body.classList.contains('nate-open')||typing(event)
   const onDown = (event) => {
-    if (window.__classicView) return // the classic (2D) version is on top: the room ignores the keyboard
     if (natesKeys(event)) return
     const key=keyOf(event)
     if (state.system && ['backspace','delete','escape'].includes(key)) { event.preventDefault(); exitSystem(); return }
+    if (!state.system && key==='escape' && tossPlaying) { event.preventDefault(); tossQuit(); return } // paper toss: Esc puts the paper back and ends the game
     if (!state.system && key==='enter' && state.hotspot && state.allowOpen!==false) { event.preventDefault(); enterSystem(); return }
     if (!state.system && ['arrowup','arrowdown','arrowleft','arrowright'].includes(key)) { event.preventDefault(); if(state.allowWalk===false)return
       // Nate's "Need me? Press N" at the end of the walkthrough: no walking until it's gone
@@ -1659,6 +1657,19 @@ function createScene(canvas, handlers) {
     arcMat.color.lerp(goesIn?ARC_IN:ARC_OUT,.3) // eases over in a few frames, no flicker at the edge
   }
 
+  // not in the mood: the sheet in hand goes back where it came from, any thrown ones go back on the cabinet,
+  // and the round (and its score) is over
+  const tossQuit=()=>{
+    tossCharge=null; tossAiming=false; aimClass(false)
+    if(arcDots.visible){ arcDots.visible=false; arcMat.color.copy(ARC_OUT) }
+    const held=tossCarry; if(held)tossHome(held)
+    paperBalls.filter((x)=>x!==held&&x.mode!=='rest'&&x.mode!=='home'&&x.mode!=='vanish'&&x.mode!=='appear').forEach((x,i)=>tossRespawn(x,i))
+    tossThrows=0; tossMade=0; tossDoneAt=0; tossGreeted=false
+    window.dispatchEvent(new CustomEvent('paper-score',{detail:{reset:true}}))
+    window.dispatchEvent(new CustomEvent('paper-quit'))
+  }
+  const onQuit=()=>tossQuit(); window.addEventListener('paper-put-back',onQuit)
+  let tossSent=''
   const tossStep=(dt)=>{
     if(tossCarry&&(state.system||focus||hold||performance.now()-tossCarryAt>45000))tossHome(tossCarry)
     const ch=tossCharge
@@ -1743,6 +1754,9 @@ function createScene(canvas, handlers) {
     // stay out of the way; close-ups keep theirs
     const playing=!state.system&&(!!tossCarry||tossThrows!==0||!!tossDoneAt||paperBalls.some((x)=>x.mode==='fly'||x.mode==='held'))
     if(playing!==tossPlaying){ tossPlaying=playing; document.body.classList.toggle('toss-playing',playing) }
+    // (for the "Put it back" / "Exit game" button)
+    const st=`${playing?1:0}${tossCarry?1:0}`
+    if(st!==tossSent){ tossSent=st; window.dispatchEvent(new CustomEvent('paper-state',{detail:{playing,held:!!tossCarry}})) }
     return busy
   }
   // the paper in hand: placed after the camera has moved this frame, so it stays put in the view while you turn
@@ -1832,12 +1846,19 @@ function createScene(canvas, handlers) {
   // so hovering over the bar or Nate doesn't make the room redraw at full rate for nothing)
   const pokeMove=(e)=>{ if(e.buttons||e.pointerType!=='mouse')poke() }
   ;['pointerdown','keydown','wheel','touchmove'].forEach((e)=>window.addEventListener(e,poke,{passive:true})); window.addEventListener('pointermove',pokeMove,{passive:true})
+  // A card or panel opening over a room that's standing still gets the frames to itself: redrawing the room behind it
+  // (a click counts as input, so it would be at full rate) is what made the cards stutter
+  let cardUntil=0
+  // (then it goes back to its idle pace, not the full rate the click asked for, while the card's text comes in)
+  const onCard=(e)=>{ if((e.propertyName==='width'||e.propertyName==='height')&&e.target.matches?.('.pm,.pd,.wk,.cue,.mc,.mc-fold')){ cardUntil=performance.now()+(e.target.matches('.pm,.pd')?1100:600); lastInput=0 } }
+  document.addEventListener('transitionrun',onCard)
+  const lightSettled=()=>discoOn===(disco>.99)&&(discoOn||Math.abs(light.night-lightTarget.night)+Math.abs(light.warm-lightTarget.warm)<.004)
   const tick=(now)=>{
     // while the loading screen covers the room, draw it only twice a second (enough to get its shaders
     // compiled and textures uploaded early) so the loader's animation has the frame budget to itself
     // once it's been drawn a first time (shaders compiled), not at all until the loader goes
-    if(window.__classicView){frame=requestAnimationFrame(tick);return} // the classic version covers the room: don't draw it
     if(window.__loaderUp){ if(window.__sceneWarm||now-loaderDraw<500){frame=requestAnimationFrame(tick);return} loaderDraw=now }
+    if(now<cardUntil&&sceneBuilt&&!(pointer||travel||(focus&&!(focus.phase==='in'&&focus.t>=1&&!focus.chain))||hold||folder||pendingGo||pendingOut||keys.size||stick.x||stick.y||Math.abs(smoothTurn)>.001||Math.abs(smoothFwd)>.001||musicOn||tossPlaying||petT>=0||disco>.001)&&lightSettled()){frame=requestAnimationFrame(tick);return}
     const busy=now-lastInput<3000||pointer||travel||focus||hold||folder||keys.size||stick.x||stick.y||smoothTurn||smoothFwd||disco>.001||musicOn
     // busy: draw every frame the display gives us (a fixed 60 fps cap judders on 90/120 Hz phones); idle: ~30 fps
     if(!busy&&now-lastDraw<1000/30-2){frame=requestAnimationFrame(tick);return}
@@ -1956,13 +1977,6 @@ function createScene(canvas, handlers) {
     // no flicker at the edge between two neighbours: the cue you have stays until another is clearly better
     const keep=state.hotspot&&cands.find((c)=>c.spot===state.hotspot)
     if(keep&&active!==state.hotspot&&keep.score<best+.15&&!(cFiles&&cSpeaker)){active=state.hotspot}
-    // approaching the desk corner (computer + certificates above it): tell the UI so it can explain the look up / down choice
-    if(computer){
-      const dx=computer.x-state.x, dz=computer.z-state.z, d=Math.hypot(dx,dz)
-      const a=Math.abs(Math.atan2(Math.sin(Math.atan2(-dx,-dz)-state.yaw),Math.cos(Math.atan2(-dx,-dz)-state.yaw)))
-      const near=d<2.1&&a<1.05&&!travel // (not mid-glide: see below)
-      if(near!==state.deskNear){state.deskNear=near;handlers.onDeskNear?.(near)}
-    }
     // while the camera glides to a place picked from the bar (or the walkthrough demo), nothing it passes on the
     // way counts: no cue flashes up mid-pan; the destination's cue shows the moment it arrives
     if(travel)active=null
@@ -2178,12 +2192,12 @@ function createScene(canvas, handlers) {
       return {left:x0,top:y0,width:x1-x0,height:y1-y0,bodyLeft:bx0,bodyRight:bx1,bodyTop:by0,bodyBottom:by1,rotated:sideways()}
     },
     goToSpot(index){if(!spots[index])return;const spot=nearestFree(spots[index].x,spots[index].z);state.x=spot.x;state.z=spot.z;const target=index===3?spots[0]:desk;state.yaw=target?Math.atan2(-(target.x-state.x),-(target.z-state.z)):-Math.PI/2;state.pitch=0},
-    dispose(){disposed=true;document.body.classList.remove('toss-aiming','toss-playing');mgr.itemStart=prevStart;mgr.itemEnd=prevEnd;cancelAnimationFrame(frame);['pointerdown','keydown','wheel','touchmove'].forEach((e)=>window.removeEventListener(e,poke));window.removeEventListener('pointermove',pokeMove);observer.disconnect();window.removeEventListener('keydown',onDown);window.removeEventListener('keyup',onUp);window.removeEventListener('blur',clearKeys);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointermove',hoverCert);canvas.removeEventListener('pointermove',hoverSpot);canvas.removeEventListener('pointermove',hoverPaper);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointercancel',pointerUp);canvas.removeEventListener('wheel',onWheel);scene.traverse((object)=>{object.geometry?.dispose();if(Array.isArray(object.material))object.material.forEach((m)=>m.dispose());else object.material?.dispose()});groundMaterial?.map?.dispose();wallTexture.dispose();wallSource.dispose();floorTexture.dispose();cabinetTexture.dispose();doorTexture.dispose();desktopTexture.userData.dispose?.();desktopTexture.dispose();exteriorTexture.dispose();renderer.dispose()},
+    dispose(){disposed=true;document.removeEventListener('transitionrun',onCard);document.body.classList.remove('toss-aiming','toss-playing');window.removeEventListener('paper-put-back',onQuit);window.dispatchEvent(new CustomEvent('paper-state',{detail:{playing:false,held:false}}));mgr.itemStart=prevStart;mgr.itemEnd=prevEnd;cancelAnimationFrame(frame);['pointerdown','keydown','wheel','touchmove'].forEach((e)=>window.removeEventListener(e,poke));window.removeEventListener('pointermove',pokeMove);observer.disconnect();window.removeEventListener('keydown',onDown);window.removeEventListener('keyup',onUp);window.removeEventListener('blur',clearKeys);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointermove',hoverCert);canvas.removeEventListener('pointermove',hoverSpot);canvas.removeEventListener('pointermove',hoverPaper);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointercancel',pointerUp);canvas.removeEventListener('wheel',onWheel);scene.traverse((object)=>{object.geometry?.dispose();if(Array.isArray(object.material))object.material.forEach((m)=>m.dispose());else object.material?.dispose()});groundMaterial?.map?.dispose();wallTexture.dispose();wallSource.dispose();floorTexture.dispose();cabinetTexture.dispose();doorTexture.dispose();desktopTexture.userData.dispose?.();desktopTexture.dispose();exteriorTexture.dispose();renderer.dispose()},
   }
 }
 
-export default function OfficeScene({sceneRef,onPosition,onNearby,onHotspot,onDeskNear,onSystem,onReady,onProgress,onCert,onSettled}){
+export default function OfficeScene({sceneRef,onPosition,onNearby,onHotspot,onSystem,onReady,onProgress,onCert,onSettled}){
   const canvasRef=useRef(null), settledRef=useRef(onSettled); settledRef.current=onSettled
-  useEffect(()=>{if(!canvasRef.current)return undefined;const office=createScene(canvasRef.current,{onPosition,onNearby,onHotspot,onDeskNear,onSystem,onReady,onProgress,onCert,onSettled:(v)=>settledRef.current?.(v)});sceneRef.current=office;return()=>{office.dispose();if(sceneRef.current===office)sceneRef.current=null}},[sceneRef,onPosition,onNearby,onHotspot,onDeskNear,onSystem,onReady,onProgress,onCert])
+  useEffect(()=>{if(!canvasRef.current)return undefined;const office=createScene(canvasRef.current,{onPosition,onNearby,onHotspot,onSystem,onReady,onProgress,onCert,onSettled:(v)=>settledRef.current?.(v)});sceneRef.current=office;return()=>{office.dispose();if(sceneRef.current===office)sceneRef.current=null}},[sceneRef,onPosition,onNearby,onHotspot,onSystem,onReady,onProgress,onCert])
   return <canvas ref={canvasRef} className="office-canvas" aria-label="First-person walkthrough of the home office. Use arrow keys to move, drag to look, and press Enter at the work desk." />
 }

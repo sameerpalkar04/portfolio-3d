@@ -18,8 +18,6 @@ const ENTRY = [
   { key: 'note', type: 'textarea', label: 'Note', help: 'A smaller grey line' },
   { key: 'points', type: 'list', label: 'Points', long: true },
   { key: 'newPage', type: 'bool', label: 'Start on a new page' },
-  { key: 'onClassic', type: 'bool', label: 'Also show on the classic 2D page', help: 'Jobs and activities only' },
-  { key: 'classicOrg', type: 'text', label: 'Second line on the classic page', help: 'Optional: when it should differ from the book', showIf: (v) => v.onClassic },
 ]
 
 export const SECTIONS = [
@@ -114,9 +112,7 @@ export const SECTIONS = [
         { key: 'pdf', type: 'file', label: 'Certificate PDF', dir: 'public/certs/', serve: '/certs/', accept: 'application/pdf' },
         { key: 'link', type: 'text', label: 'Verification link' },
         { key: 'tags', type: 'list', label: 'Topics', chips: true },
-        { key: 'classicTitle', type: 'text', label: 'Name on the classic page', help: 'Optional, if shorter' },
-        { key: 'classicWhen', type: 'text', label: 'Date on the classic page', placeholder: 'Jul 2024' },
-        { key: 'classicLead', type: 'textarea', label: 'One line on the classic page' },
+        { key: 'summary', type: 'textarea', label: 'What it covers, in one line', help: 'Nate uses this' },
       ] },
   },
   {
@@ -170,12 +166,11 @@ export const SECTIONS = [
       ] },
   },
   {
-    id: 'profile', title: 'Name and basics', sub: 'Name tag, classic page facts', icon: 'user',
+    id: 'profile', title: 'Name and basics', sub: 'Name tag', icon: 'user',
     schema: { type: 'object', fields: [
       { key: 'name', type: 'text', label: 'Name' },
       { key: 'role', type: 'text', label: 'Role', help: 'Under your name, lower case' },
       { key: 'cities', type: 'list', label: 'Cities', help: 'Shown in turns under your name', chips: true },
-      { key: 'classicFacts', type: 'list', label: 'Quick facts (classic page)' },
     ] },
   },
 ]

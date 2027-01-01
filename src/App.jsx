@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import OfficeScene from './OfficeScene'
 import Loader from './Loader'
-import { viewW, viewH, fracAlong, phoneLandscape, setPortraitLock, isLocked } from './orientation'
+import { viewW, viewH, phoneLandscape, setPortraitLock, isLocked } from './orientation'
 import { ACHIEVEMENTS } from './achievements'
 const AWARD_LIST = ACHIEVEMENTS
 import { DesktopOS, MAC_DOCK } from './MacOS'
@@ -11,7 +11,17 @@ import { RESUME_URL, RESUME_VIEW, RESUME_DOWNLOAD, RESUME_NAME, loadResume } fro
 import { PLACES as NATE_PLACES } from './nate/places'
 import { describeScreen } from './nate/screen'
 import NateTour from './nate/NateTour'
-import { ClassicSite, SwitchLoader } from './Classic'
+import { isTouch, BarCtx, BAR_H, useSize } from './ui/hooks'
+import { systemHour } from './ui/time'
+import { SPOTS, FUN_SPOTS, barName } from './ui/spots'
+import { TimeSlider } from './ui/panels'
+import { LaptopDock, PhoneDock, CloseUpBar, CornerBar, BarName, Count } from './ui/Dock'
+import { SpotCue } from './ui/Cues'
+import { WalkCard, ModeChoice } from './ui/Walkthrough'
+import { TossBar } from './ui/Toss'
+import { AiIcon } from './ui/NateMark'
+import { Left, Right, Download, Out, Zoom, Rotate, Back, Play, Pause, Next, Globe, Grid, Burger, Chevron } from './ui/icons'
+
 import PROFILE from './content/profile.json'
 const SITE_PROFILE = PROFILE
 import { PROJECTS } from './projects'
@@ -20,33 +30,8 @@ import CONTACT_DATA from './content/contacts.json'
 import SONG_DATA from './content/songs.json'
 import PHOTO_DATA from './content/photos.json'
 
-// Songs on the speaker: add your picks here as { title, artist, link? }.
-const songs = []
 
-function Playlist() {
-  if (!songs.length) return <><p>A few songs I keep on repeat while I work.</p><p className="note">The playlist is being put together. Check back soon.</p></>
-  return <><p>A few songs I keep on repeat while I work.</p><ol className="playlist">{songs.map((s) => <li key={s.title}><b>{s.title}</b><span>{s.artist}</span>{s.link && <a href={s.link} target="_blank" rel="noreferrer">listen ↗</a>}</li>)}</ol></>
-}
-
-function ResumeLink() {
-  return <a className="mail-link" href={RESUME_DOWNLOAD} download={RESUME_NAME}>Download résumé (PDF) <Arrow dir="down" size={13}/></a>
-}
-
-const apps = [
-  { id: 'about', label: 'About Me', icon: '👤', title: 'A little about me', body: <><p className="lead">Hi, I’m Sameer Palkar.</p><p>I’m a computer science student and builder who enjoys turning thoughtful ideas into useful, polished software.</p><div className="info-grid"><span>Based in</span><b>Bengaluru, India</b><span>Education</span><b>B.Tech, Computer Science · VIT Vellore</b><span>Graduating</span><b>August 2026</b></div></> },
-  { id: 'projects', label: 'Projects', icon: '🗂️', title: 'Selected projects', body: <div className="project-list"><article><b>Full‑stack products</b><p>Responsive web applications, thoughtfully designed from interface through backend.</p></article><article><b>Applied AI experiments</b><p>Practical explorations that connect modern ML capabilities to real workflows.</p></article><article><b>Systems & tools</b><p>Small utilities and developer tools built to make everyday work simpler.</p></article></div> },
-  { id: 'resume', label: 'Resume', icon: '📄', title: 'Experience & education', body: <><div className="timeline"><span>2022 — 2026</span><div><b>B.Tech in Computer Science</b><p>Vellore Institute of Technology · Vellore, India</p></div></div><div className="timeline"><span>Now</span><div><b>Building, learning, and looking ahead</b><p>Interested in software engineering, backend systems, and applied AI.</p></div></div><ResumeLink/></> },
-  { id: 'skills', label: 'Skills', icon: '🧰', title: 'Tools I work with', body: <><p>From shaping an idea to shipping it, these are some of the tools in my kit.</p><div className="skill-pills">{['Java','Python','C++','JavaScript','TypeScript','React.js','Node.js','Spring Boot','FastAPI','SQL','Docker','Kubernetes','Git','Figma','AI / ML'].map((x) => <span key={x}>{x}</span>)}</div></> },
-  { id: 'photos', label: 'Photos', icon: '📷', title: 'Through my lens', body: <><p>Some of the places and moments I’ve photographed.</p><p className="note">The gallery is being put together. Check back soon.</p></> },
-  { id: 'music', label: 'Music', icon: '🎧', title: 'On my speaker', body: <Playlist/> },
-  { id: 'contact', label: 'Contact', icon: '✉️', title: 'Let’s make something', body: <><p className="lead">Have an interesting idea or opportunity?</p><p>I’d love to hear about it. The best way to reach me is by email.</p><a className="mail-link" href="mailto:palkarsameer04@gmail.com">palkarsameer04@gmail.com ↗</a><a className="mail-link" href="https://www.linkedin.com/in/sameer-palkar-9707b9286/" target="_blank" rel="noreferrer">LinkedIn · Sameer Palkar ↗</a><a className="mail-link" href="https://github.com/sameerpalkar04" target="_blank" rel="noreferrer">GitHub · sameerpalkar04 ↗</a><p className="note">Bengaluru · India</p></> },
-]
-
-function TrafficLights({ onClose }) { return <div className="traffic-lights" aria-label="Window controls"><button className="light red" onClick={onClose} aria-label="Close"/><button className="light yellow" aria-label="Minimize"/><button className="light green" aria-label="Zoom"/></div> }
-
-
-// Name intro: pops up large in the middle, then settles into the bottom-left corner.
-const CITIES = PROFILE.cities
+// Name intro: pops up large in the middle, then settles into its corner (laptop: bottom left, phones: top left).
 function NameTag({ phase, profile: PROFILE = SITE_PROFILE }) {
   const CITIES = PROFILE.cities
   // The name is drawn at its big size (so it stays sharp) and scaled down into the corner.
@@ -60,13 +45,13 @@ function NameTag({ phase, profile: PROFILE = SITE_PROFILE }) {
       const left = wrap.offsetLeft + holder.offsetLeft, top = wrap.offsetTop + holder.offsetTop
       const W = big.offsetWidth, H = big.offsetHeight
       // scale from the two font sizes, not the measured widths: widths measured while the web font was
-      // still loading (one copy in the fallback font, one in Manrope) gave a wrong, too-small scale
+      // still loading (one copy in the fallback font, one in Inter Tight) gave a wrong, too-small scale
       const k = parseFloat(getComputedStyle(holder).fontSize) / parseFloat(getComputedStyle(big).fontSize)
       setGeo({ k, x: viewW() / 2 - W / 2 - left, y: viewH() / 2 - H / 2 - top })
     }
     measure()
     document.fonts?.ready.then(measure) // the web font changes the width once it loads
-    document.fonts?.load?.("800 18px Manrope").then(measure).catch(() => {})
+    document.fonts?.load?.("800 22px 'Inter Tight'").then(measure).catch(() => {})
     const ro = new ResizeObserver(measure); if (holderRef.current) ro.observe(holderRef.current)
     window.addEventListener('resize', measure)
     return () => { ro.disconnect(); window.removeEventListener('resize', measure) }
@@ -80,160 +65,17 @@ function NameTag({ phase, profile: PROFILE = SITE_PROFILE }) {
     <AnimatePresence>
       {inCenter && <motion.div key="scrim" className="name-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: .9 } }} transition={{ duration: .6 }}/>}
     </AnimatePresence>
-    <div className="name-tag is-corner">
+    <div className="name-tag">
       <h1 ref={holderRef} className="name-holder" aria-hidden="true">{PROFILE.name}</h1>
       <motion.h1 ref={bigRef} className="name-big" style={{ fontSize, transformOrigin: '0 0' }}
         initial={geo ? { x: geo.x, y: geo.y, scale: 1, opacity: 0 } : { opacity: 0 }}
         animate={!geo ? { opacity: 0 } : inCenter ? { x: geo.x, y: geo.y, scale: 1, opacity: 1 } : { x: 0, y: 0, scale: geo.k, opacity: 1 }}
         transition={inCenter ? { opacity: { duration: .6 }, default: { duration: 0 } } : { duration: 1.15, ease: [.65, 0, .35, 1] }}>{PROFILE.name}</motion.h1>
-      <motion.p initial={{ opacity: 0, y: 4 }} animate={inCenter ? { opacity: 0, y: 4 } : { opacity: 1, y: 0 }} transition={{ delay: inCenter ? 0 : 1.1, duration: .45 }}>{PROFILE.role} · <span className="nt-city"><AnimatePresence mode="wait" initial={false}><motion.span key={CITIES[city]} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: .35 }}>{CITIES[city]}</motion.span></AnimatePresence></span></motion.p>
+      <motion.p initial={{ opacity: 0, y: 4 }} animate={inCenter ? { opacity: 0, y: 4 } : { opacity: 1, y: 0 }} transition={{ delay: inCenter ? 0 : 1.1, duration: .45 }}>{PROFILE.role}, <span className="nt-city"><AnimatePresence mode="wait" initial={false}><motion.span key={CITIES[city]} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: .35 }}>{CITIES[city]}</motion.span></AnimatePresence></span></motion.p>
     </div>
   </>
 }
 
-// Time of day: six named stops along one slider. The value 0…5 maps to an hour of the day.
-const PHASES = [['Sunrise', 6], ['Morning', 9], ['Afternoon', 14], ['Sunset', 18], ['Evening', 20.5], ['Night', 23.5]]
-// one small picture per time of day, in place of its name under the slider
-const PI = (d) => <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
-const PHASE_ICONS = [
-  PI(<><path d="M3 19h18M7 19a5 5 0 0 1 10 0M12 4v5M9.5 6.5 12 4l2.5 2.5M4.6 13.6l1.4 1M19.4 13.6l-1.4 1"/></>), // sunrise
-  PI(<><circle cx="12" cy="12" r="3.5"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/></>), // morning
-  PI(<><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></>), // afternoon
-  PI(<><path d="M3 19h18M7 19a5 5 0 0 1 10 0M12 9V4M9.5 6.5 12 9l2.5-2.5M4.6 13.6l1.4 1M19.4 13.6l-1.4 1"/></>), // sunset
-  PI(<><path d="M3 19h18M16.5 15.5A5.5 5.5 0 0 1 9 8a5.5 5.5 0 1 0 7.5 7.5z"/></>), // evening
-  PI(<><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/><path d="M17 3.5v3M15.5 5h3M20.5 8.5v2M19.5 9.5h2"/></>), // night
-]
-const sliderToHour = (v) => { const i = Math.min(4, Math.floor(v)), t = v - i; return PHASES[i][1] + (PHASES[i + 1][1] - PHASES[i][1]) * t }
-const hourToSlider = (h) => {
-  if (h < 6) h += 24
-  if (h >= 23.5) return 5
-  for (let i = 0; i < 5; i++) if (h <= PHASES[i + 1][1]) return i + (h - PHASES[i][1]) / (PHASES[i + 1][1] - PHASES[i][1])
-  return 5
-}
-const systemHour = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 }
-const isDark = (h) => h < 6.3 || h >= 18.6
-const clock = (h) => { const hh = Math.floor(((h % 24) + 24) % 24), mm = Math.round((h % 1) * 60 / 15) * 15; const d = new Date(); d.setHours(hh, mm % 60); return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }
-
-// Cues pop in on a spring: they rise, overshoot a little and settle.
-const pop = (delay = 0) => ({
-  initial: { opacity: 0, y: 26, scale: .8 },
-  animate: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 520, damping: 16, mass: .9, delay, opacity: { duration: .16, delay } } },
-  exit: { opacity: 0, y: 8, scale: .94, transition: { duration: .16 } },
-})
-// Arrows drawn as SVG so phones never swap them for emoji.
-const Arrow = ({ dir = 'right', size = 14 }) => <svg className="arrow-icon" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ transform: `rotate(${{ right: 0, down: 90, left: 180, up: 270 }[dir]}deg)` }} aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-const SunIcon = () => <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
-const MoonIcon = () => <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
-
-// Explorable spots in the room and what each one opens.
-export const SPOTS = [
-  { id: 'projects', label: 'Projects', object: 'Computer', opens: 'Projects & Certifications' },
-  { id: 'about', label: 'About me', bar: 'About', object: 'Books', opens: 'About me' },
-  { id: 'achievements', label: 'Achievements', object: 'Certificates', opens: 'Awards & hackathons' },
-  { id: 'resume', label: 'Resume', object: 'Files', opens: 'Résumé' },
-  { id: 'contact', label: 'Contact me', bar: 'Contact', object: 'Phone', opens: 'Contact' },
-]
-// Explorable but without a shortcut in the bar (the bar keeps to the professional things).
-const ALL_SPOTS = [...SPOTS, { id: 'music', label: 'Song picks', object: 'Speaker', opens: 'Song picks' }, { id: 'photos', label: 'Photos', object: 'Camera', opens: 'Through my lens' }, { id: 'pets', label: 'Rio & Bruno', object: 'Dogs', opens: 'Pet them' }]
-
-// A slider built from plain elements so dragging works the same with a mouse, a finger or a pen
-// (the native range input fights with touch scrolling on phones). Arrow keys also work.
-function TimeSlider({ value, onChange, onInput, label = 'Time of day', vertical = false }) {
-  const track = useRef(null), dragging = useRef(false), raf = useRef(0), pending = useRef(null), last = useRef(null)
-  // while dragging, the thumb follows the finger from local state at once; the room (an App-wide re-render and
-  // the lighting) is updated at most once a frame, so a burst of pointer moves can't pile up and stall the drag
-  const [drag, setDrag] = useState(null)
-  const shown = drag ?? value
-  useEffect(() => () => cancelAnimationFrame(raf.current), [])
-  const at = (clientX, clientY) => { const r = track.current.getBoundingClientRect(); return Math.min(5, Math.max(0, (vertical ? (clientY - r.top) / r.height : fracAlong(r, clientX, clientY)) * 5)) }
-  const push = (v) => {
-    pending.current = v
-    if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; if (pending.current != null) { const p = pending.current; pending.current = null; onChange(p) } })
-  }
-  // with onInput, a drag only reports live values (cheap) and commits once on release
-  const move = (e) => { const v = at(e.clientX, e.clientY); last.current = v; setDrag(v); if (onInput) onInput(v); else push(v) }
-  const end = () => {
-    if (!dragging.current) return
-    dragging.current = false
-    if (onInput) { if (last.current != null) onChange(last.current); last.current = null; setDrag(null); return }
-    if (pending.current != null) { cancelAnimationFrame(raf.current); raf.current = 0; const p = pending.current; pending.current = null; onChange(p) }
-    setDrag(null)
-  }
-  return <div ref={track} className={`tslider${drag != null ? ' dragging' : ''}`} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={5} aria-valuenow={+shown.toFixed(2)}
-    onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* the pointer is already gone */ } dragging.current = true; move(e) }}
-    onPointerMove={(e) => { if (dragging.current) move(e) }}
-    onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
-    onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); onChange(Math.min(5, Math.max(0, value + (e.key === 'ArrowRight' ? .1 : -.1)))) } }}>
-    <span className="tslider-rail"><i style={{ width: `calc(17px + (100% - 34px) * ${shown / 5})` }}/></span>
-    <span className="tslider-thumb" style={{ left: `calc(17px + (100% - 34px) * ${shown / 5})` }}/>
-  </div>
-}
-
-function TimePanel({ hour, auto, onHour, onAuto, children, label = 'Time of day' }) {
-  // while dragging: this panel and the room's lighting follow (cheap); the rest of the site updates once, on release
-  const [live, setLive] = useState(null)
-  const shownHour = live ?? hour
-  const value = hourToSlider(shownHour)
-  // in auto mode show the real system time, kept current
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => { const t = window.setInterval(() => setNow(new Date()), 5000); return () => window.clearInterval(t) }, [])
-  const systemTime = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-  const phase = PHASES[Math.min(5, Math.round(value))][0]
-  return <div className={`bar-panel time-panel${children ? ' settings-panel' : ''}`} role="dialog" aria-label={label}>
-    {children && <h4>Time of day</h4>}
-    <div className="panel-head"><b>{phase}</b><span>{auto && live == null ? systemTime : clock(shownHour)}</span></div>
-    <div className="time-row">
-      <div className="time-col">
-        <TimeSlider value={value}
-          onInput={(v) => { const h = sliderToHour(v); setLive(h); window.dispatchEvent(new CustomEvent('time-live', { detail: h })) }}
-          onChange={(v) => { setLive(null); onHour(sliderToHour(v)) }}/>
-        {/* the times of day, as plain pictures under the slider (not buttons) */}
-        <div className="time-ticks" aria-hidden="true">{PHASES.map(([name], i) => <span key={name} className={`time-tick${Math.round(value) === i ? ' on' : ''}`} style={{ left: `calc(17px + (100% - 34px) * ${i / 5})` }}>{PHASE_ICONS[i]}</span>)}</div>
-      </div>
-      <button className={`auto-btn${auto ? ' on' : ''}`} onClick={onAuto} aria-pressed={auto} title="Follow your clock">Auto</button>
-    </div>
-    
-    {children}
-  </div>
-}
-
-function SettingsPanel({ moveMode, onMoveMode, onView, controls = true, ...time }) {
-  return <TimePanel {...time} label="Settings">
-    {controls && <div className="mode-switch"><h4>Controls</h4><div className="mood-seg">
-      <button className={moveMode === 'joystick' ? 'on' : ''} onClick={() => onMoveMode('joystick')}>Joystick</button>
-      <button className={moveMode === 'buttons' ? 'on' : ''} onClick={() => onMoveMode('buttons')}>Buttons</button>
-    </div></div>}
-    {/* the two ways to see the portfolio: this room, or the classic one-page version */}
-    <button className="view-classic-btn" onClick={() => onView?.('classic')}>
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3.5V8h4.5M9 13h6M9 16.5h4"/></svg>
-      View in classic 2D
-    </button>
-  </TimePanel>
-}
-function HelpPanel({ moveMode }) {
-  const touch = isTouch()
-  return <div className="bar-panel help-panel" role="dialog" aria-label="Instructions">
-    <h4>Things to explore</h4>
-    <ul className="explore">{ALL_SPOTS.map((s) => <li key={s.id}><b>{s.label}</b><span>{s.object}</span></li>)}</ul>
-    <p>{touch && moveMode === 'buttons' ? 'Open Work or Life and pick one to go straight there.' : 'Walk up to one of them, or use the shortcuts in the bar to go straight there.'}</p>
-    <h4>Moving around</h4>
-    {touch
-      ? moveMode === 'buttons'
-        ? <ul><li><span className="keys">Work</span>books, computer, files and more</li><li><span className="keys">Life</span>camera, speaker and the dogs</li><li><span className="keys">drag</span>look around</li><li><span className="keys">pinch</span>zoom</li></ul>
-        : <ul><li><span className="keys">joystick</span>push up / down to walk</li><li><span className="keys">joystick</span>push left / right to turn</li><li><span className="keys">drag</span>look around</li><li><span className="keys">pinch</span>zoom</li></ul>
-      : <ul><li><span className="keys"><kbd><Arrow dir="up" size={12}/></kbd><kbd><Arrow dir="down" size={12}/></kbd><em>or</em><kbd>W</kbd><kbd>S</kbd></span>walk forward / back</li><li><span className="keys"><kbd><Arrow dir="left" size={12}/></kbd><kbd><Arrow dir="right" size={12}/></kbd><em>or</em><kbd>A</kbd><kbd>D</kbd></span>turn left / right</li><li><span className="keys is-word">Drag</span>look around</li><li><span className="keys is-word">Scroll</span>zoom in / out</li><li><span className="keys"><kbd>↵</kbd></span>open what you're facing</li><li><span className="keys"><kbd>⌫</kbd></span>close it again</li></ul>}
-    <h4>Nate</h4>
-    {touch
-      ? <ul><li><span className="keys">hold</span>press and hold the room, Nate pops up</li><li><span className="keys">tap</span>tap him to ask a question</li><li><span className="keys">hold</span>press and hold again to close him</li></ul>
-      : <ul><li><span className="keys"><kbd>N</kbd></span>open or close Nate</li><li><span className="keys is-word">Click</span>anywhere else to close him</li></ul>}
-    <p>He points you to the right spot in the room.</p>
-  </div>
-}
-
-// All controls live in one plain bar along the bottom: time of day, instructions, shortcuts.
-// The AI assistant button: beside the bar on a laptop, beside the menu button on a phone. The assistant
-// itself isn't built yet, so for now it says so.
-// Nate's mark — Sameer's exact vector (AI_Vector.svg), background dropped, drawn in white (currentColor)
 // Nate being pulled in from the edge, as a drop of water: the body clings to the edge, a neck forms and thins,
 // and his head (the bubble) swells at the end of it. d is how far the finger is from the edge.
 function NateDrop({ side, d, y }) {
@@ -251,22 +93,6 @@ function NateDrop({ side, d, y }) {
     <span className="nate-drop-face" style={side === 'left' ? { left: hx - 13, transform: `scale(${r / 26})` } : { right: hx - 13, transform: `scale(${r / 26})` }}><AiIcon size={26}/></span>
   </div>
 }
-const AiIcon = ({ size = 24 }) => <svg className="ai-mark" viewBox="71 65 620 620" width={size} height={size} fill="currentColor" aria-hidden="true">
-  <path d="M486.123 215.332C521.833 212.842 562.937 217.38 597.654 225.704C617.628 230.492 652.297 241.686 662.712 260.127C678.24 287.634 639.579 315.391 619.6 326.488L616.814 318.535C630.321 310.345 656.436 292.143 656.277 274.63C656.123 257.413 617.793 253.353 606.012 252.647C551.781 249.401 497.928 263.42 445.736 276.367C420.172 282.825 394.516 288.935 368.787 294.697C329.548 303.48 289.887 310.253 249.958 314.991C208.984 321.555 156.614 320.284 119.749 340.707C75.7211 365.099 133.31 385.289 153.921 390.457L154.373 399.507C136.599 395.606 116.788 389.734 102.776 377.825C84.6528 362.421 91.3789 340.619 105.618 325.716C123.271 307.24 147.093 295.269 170.394 285.507C208.065 270.242 248.218 259.431 287.752 249.945C352.009 234.526 420.055 218.247 486.123 215.332Z"/>
-  <path d="M444.762 88.4944C461.827 88.9444 470.007 100.363 478.843 113.252C485.382 122.79 491.181 132.836 496.992 142.829C507.033 160.09 516.824 177.492 526.37 195.031C524.968 194.35 523.547 193.703 522.114 193.092C510.077 187.93 491.977 185.311 478.616 184.353C402.697 178.912 321.243 197.876 251.26 225.781C233.278 233.278 208.357 244.305 194.051 257.094C199.661 231.964 213.197 180.974 223.527 158.813C227.581 149.888 232.813 141.546 239.083 134.011C267.365 100.427 305.424 95.9902 346.399 100.538C361.319 102.195 376.683 104.123 391.657 103.097C411.477 101.739 425.56 90.0827 444.762 88.4944Z"/>
-  <path d="M223.809 331.624L224.217 331.699C224.302 332.949 219.858 338.335 218.686 340.071C190.845 381.309 196.524 435.057 227.318 473.014C230.663 477.141 238.602 483.882 237.33 489.92C233.869 506.336 228.456 522.813 223.689 538.977C241.792 532.383 260.606 522.445 278.914 517.149C281.141 516.5 302.955 525.954 307.647 527.576C314.282 529.848 321.016 531.82 327.831 533.479C354.025 539.761 380.017 539.749 406.615 536.816C395.876 545.915 382.466 559.459 373.247 570.162C368.68 570.236 364.112 570.138 359.552 569.862C329.036 567.829 306.492 561.847 278.524 549.907L227.429 571.234C220.008 574.363 206.587 580.528 199.456 582.886C197.293 583.602 194.982 583.749 192.748 583.302C189.306 582.653 186.162 580.73 184.352 577.681C183.213 575.777 182.713 573.56 182.926 571.35C183.412 566.409 188.429 550.091 190.113 544.225L204.356 494.089C186.373 471.122 175.365 448.883 170.805 419.639C166.284 390.641 170.192 359.873 187.991 335.796C199.885 334.04 211.83 332.649 223.809 331.624Z"/>
-  <path d="M553.342 267.873C554.707 267.607 559.71 267.397 561.357 267.288C580.951 281.406 598.457 307.707 606.625 330.206C623.126 375.664 620.812 419.376 601.5 463.002C594.801 459.359 588.452 457.345 581.043 455.814C577.706 455.208 575.036 455.079 571.674 454.847C575.716 445.619 579.371 436.973 581.931 427.158C597.948 365.799 573.046 307.393 521.576 272.769C532.095 270.73 542.694 269.096 553.342 267.873Z"/>
-  <path d="M439.931 525.28C441.86 526.15 459.917 554.554 463.352 559.049C433.453 583.847 412.353 608.309 391.81 641.465C381.56 641.306 371.129 641.379 360.864 641.355L335.25 641.287C359.182 596.485 398.588 554.432 439.931 525.28Z"/>
-  <path fillRule="evenodd" d="M488.946 481.384C494.451 481.298 497.861 482.474 500.745 487.195C504.449 493.257 523.988 519.775 520.675 525.727C516.922 532.475 485.321 550.14 478.096 553.305C472.316 552.95 468.562 551.854 465.831 546.631C462.654 540.545 442.386 515.771 445.913 509.225C449.967 501.7 480.919 484.403 488.946 481.384Z M489.019 492.289C493.434 492.797 496.869 500.182 499.012 503.721C497.083 505.65 495.681 506.586 495.21 509.158C495.681 511.375 495.106 510.554 496.869 511.773C499.386 512.22 500.494 511.264 502.937 510.028C505.154 513.156 509.642 518.637 509.042 522.188C505.607 526.609 488.732 535.591 482.835 539.081C480.931 540.153 478.561 541.261 476.577 542.265C472.769 538.414 457.724 516.469 457.755 511.73C460.363 507.113 483.313 495.063 489.019 492.289Z"/>
-  <path d="M519.806 576.958C519.849 580.443 517.694 585.347 519.586 589.266C520.204 590.552 512.905 595.162 510.983 596.956C493.887 612.907 504.449 642.72 528.433 642.598C535.72 642.61 542.706 639.683 547.807 634.484C552.938 629.353 555.699 622.312 555.43 615.056C555.167 607.647 551.321 599.02 545.468 594.354C542.473 591.966 540.257 591.354 536.908 588.243C535.867 585.286 536.106 580.418 538.659 578.208C539.761 577.92 540.753 577.663 541.855 578.036C552.975 581.783 559.055 587.282 565.049 596.509C566.464 598.959 568.013 602.443 568.876 605.131C572.397 615.987 571.429 627.798 566.176 637.932C560.922 647.986 551.303 656.227 540.428 659.589C529.86 662.865 518.41 661.732 508.68 656.454C499.128 651.194 492.062 642.353 489.038 631.876C481.702 606.655 494.946 584.251 519.806 576.958Z"/>
-  <path d="M560.23 465.06C574.258 463.909 586.088 466.223 598.42 472.861C594.042 482.884 588.77 493.018 583.602 502.655C568.252 498.369 555.571 502 540.961 507.633C536.387 509.366 531.642 511.785 527.203 513.922C521.686 503.972 513.371 491.732 507.089 482.008C524.87 472.94 540.055 466.884 560.23 465.06Z"/>
-  <path d="M466.15 355.991C489.497 354.329 491.677 372.092 491.04 390.512C490.501 405.979 492.473 418.947 473.693 424.354C449.967 425.97 448.307 408.526 448.944 389.838C449.495 373.73 447.015 362.125 466.15 355.991Z"/>
-  <path d="M340.345 355.875C363.25 354.231 365.064 372.953 364.381 390.163C363.749 406.089 366.452 418.47 347.551 424.299C323.492 426.05 322.651 407.203 323.141 389.373C323.582 373.273 321.115 361.448 340.345 355.875Z"/>
-  <path d="M560.659 511.901C562.208 511.95 561.553 511.681 562.661 512.599C564.529 524.931 550.801 554.401 544.347 565.956C545.235 568.668 546.35 572.373 543.564 574.185C541.304 573.603 541.818 573.548 539.884 571.668C538.102 570.548 534.832 569.201 532.867 568.362C532.383 563.978 540.147 554.744 542.474 549.993C547.911 538.904 551.291 526.548 553.165 514.461L560.659 511.901Z"/>
-  <path d="M511.632 541.825C513.493 542.596 515.551 547.819 517.467 550.458C520.81 555.057 522.084 557.145 526.278 561.125C527.619 561.639 528.109 561.504 529.523 561.302C530.625 563.066 530.228 566.801 530.264 569.28C528.152 569.887 525.794 570.879 523.725 571.687C522.929 572.079 523.235 571.889 522.029 571.675C514.442 561.798 510.591 557.555 504.247 546.46L511.632 541.825Z"/>
-  <path d="M529.346 571.521C532.15 571.736 533.834 571.65 536.4 572.862C538.059 575.997 533.087 578.447 533.044 584.276C533.001 590.387 537.649 591.348 537.808 594.875L535.652 595.842C517.228 598.396 517.853 576.248 529.346 571.521Z"/>
-</svg>
-// Nate's chat panel (UI only for now): opens above his button on the right, styled like the room's cues.
 // Nate: Sameer's assistant. The App holds the conversation (it survives closing the panel) and what Nate
 // can do (describe the screen, walk you somewhere, the tour); the panel just shows it.
 const NateCtx = createContext(null)
@@ -286,6 +112,7 @@ function nateTarget(cites = []) {
 }
 // while Nate's chat is open (or a text field has focus) the keyboard is his: close-ups ignore it
 const natesKeys = (e) => document.body.classList.contains('nate-open') || !!e.target?.closest?.('input,textarea,[contenteditable="true"]')
+const HoldIcon = () => <svg className="nate-hold-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="9" r="3.2"/><circle cx="12" cy="9" r="7" strokeDasharray="3 3"/><path d="M12 13v8"/></svg>
 // Nate, the cursor buddy. A small orange dot rides beside the pointer (phones: it rests at the screen's right
 // edge). Press N (phones: tap the dot, or press and hold anywhere on the room) and a pill opens to ask him
 // something. He answers in a box; when the answer is about a place in the room that's on screen, the dot
@@ -316,35 +143,6 @@ function tossLine(d) {
 
 // Paper toss score: shows from the first throw until the round resets. Laptops: beside the bottom bar, where the
 // Nate button used to be. Phones: the top row, at the right end (level with the name).
-const PaperIcon = () => <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M6.5 8.5l3-3.2 4 1.2 3.6-.6 1.4 4-1 3.4 1.2 3.3-3.6 2.4-3.8-.9-3.4 1.6-2.6-3.4.5-3.6z"/><path d="M9.5 5.3l1 4.2 4.1-.3 3.9 1.2M10.5 9.5l-1.6 4.4 3.4 2.1 4.2-.9"/></svg>
-function TossScore() {
-  const touch = isTouch()
-  const [score, setScore] = useState(null)
-  const [at, setAt] = useState(null)
-  useEffect(() => {
-    const on = (e) => { const d = e.detail || {}; setScore(d.reset ? null : { made: d.made, throws: d.throws }) }
-    window.addEventListener('paper-score', on); return () => window.removeEventListener('paper-score', on)
-  }, [])
-  // laptops: sit just right of the bottom bar, level with it (the bar changes width, so follow it)
-  useEffect(() => {
-    if (!score || touch) return undefined
-    let raf = 0
-    const place = () => {
-      raf = requestAnimationFrame(place)
-      const bar = document.querySelector('.hud-dock')?.getBoundingClientRect()
-      const n = bar && bar.width ? { left: Math.round(bar.right + 10), top: Math.round(bar.top), h: Math.round(bar.height) } : null
-      setAt((p) => (p && n && p.left === n.left && p.top === n.top && p.h === n.h ? p : n))
-    }
-    raf = requestAnimationFrame(place); return () => cancelAnimationFrame(raf)
-  }, [score, touch])
-  // (phones: top centre would sit on the name, which runs past the middle, so it goes to the right end of that row)
-  const style = touch ? { right: 'calc(14px + env(safe-area-inset-right))', top: 'calc(18px + env(safe-area-inset-top))' } : at ? { left: at.left, top: at.top, height: at.h } : { visibility: 'hidden' }
-  return <AnimatePresence>{score && <motion.div key="toss-score" className={`toss-score${touch ? ' is-touch' : ''}`} style={style} role="status" aria-label={`Paper toss: ${score.made} of 5 in the bin`}
-    initial={{ opacity: 0, y: touch ? -8 : 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: touch ? -8 : 8 }} transition={{ duration: .25 }}>
-    <PaperIcon/><span className="toss-num"><b key={score.made}>{score.made}</b><span>/5</span></span>
-  </motion.div>}</AnimatePresence>
-}
-
 // A hand-drawn loop round a box: one pen stroke that goes a little more than once around, slightly wobbly, drawn
 // in as if by hand. Used for the how-to steps (blue) and for what an answer points at in the room (orange).
 function loopPath(w, h, seed = 1) {
@@ -391,13 +189,15 @@ function HandSketch({ kind, x, y, w, h, color, drawKey }) {
 // What Nate can point at: the controls on screen right now, each with a short id. The list goes with every
 // question; for a how-to, his steps name these ids and the site highlights the matching control.
 const NATE_UI = { map: new Map() }
-const NATE_UI_SEL = 'button, a[href], [role="button"], input, .look-cue, .joystick'
+const NATE_UI_SEL = 'button, a[href], [role="button"], input, .joystick'
+const hiddenEl = (el) => !!el.closest('[inert]') // (inside a closed panel)
 function uiMap() {
   const W = window.innerWidth, H = window.innerHeight, out = [], map = new Map()
   let n = 0
   for (const el of document.querySelectorAll(NATE_UI_SEL)) {
     if (el.closest('.nate-buddy')) continue
-    const cue = el.closest('.look-cue'); if (cue && cue !== el) continue // a hint card counts as one thing
+    if (hiddenEl(el)) continue
+    const cue = el.closest('.cue')
     const r = el.getBoundingClientRect()
     if (r.width < 4 || r.height < 4 || r.right <= 0 || r.bottom <= 0 || r.left >= W || r.top >= H || r.width * r.height > W * H * .5) continue
     const cs = window.getComputedStyle(el)
@@ -406,7 +206,7 @@ function uiMap() {
     if (!label) continue
     const cy = r.top + r.height / 2, cx = r.left + r.width / 2
     const where = `${cy < H / 3 ? 'top' : cy > H * 2 / 3 ? 'bottom' : 'middle'} ${cx < W / 3 ? 'left' : cx > W * 2 / 3 ? 'right' : 'centre'}`
-    const kind = cue ? 'hint card' : el.matches('.joystick') ? 'joystick' : el.tagName === 'A' ? 'link' : el.tagName === 'INPUT' ? 'field' : 'button'
+    const kind = cue ? 'hint card (click to expand)' : el.matches('.joystick') ? 'joystick' : el.tagName === 'A' ? 'link' : el.tagName === 'INPUT' ? 'field' : 'button'
     const id = `u${++n}`
     map.set(id, el); out.push({ id, label, kind, where })
     if (n >= 45) break
@@ -414,18 +214,20 @@ function uiMap() {
   // controls that aren't on screen yet but come up after an earlier step (a place in the Work or Life list once
   // that list is open, INTERACT once you've arrived): listed too, so a how-to can point at each step's real
   // control; the step finds it on screen when it appears
-  const shown = out.map((u) => u.label)
-  const opener = (name) => shown.some((l) => l === name)
-  const row = (label) => () => [...document.querySelectorAll('.bar-panel .fun-row')].find((b) => b.querySelector('.fun-text b')?.textContent.trim() === label)
-  const btn = (re) => () => [...document.querySelectorAll('button')].find((b) => re.test(b.innerText.trim()) && b.getBoundingClientRect().width > 0)
-  const later = []
-  if (!document.querySelector('.bar-panel .fun-row')) {
-    if (opener('Work')) SPOTS.forEach((p) => later.push([`${p.label} (in the Work list: tap Work first)`, row(p.label), btn(/^Work$/)]))
-    if (opener('Life')) FUN_SPOTS.forEach((p) => later.push([`${p.label} (in the Life list: tap Life first)`, row(p.label), btn(/^Life$/)]))
-  }
-  if (document.querySelector('.touch-fabs .fab-menu') && !document.querySelector('.bar-spots')) SPOTS.forEach((p) => later.push([`${p.bar || p.label} (in the menu: tap the menu button first)`, () => [...document.querySelectorAll('.bar-spots button')].find((b) => b.innerText.trim() === (p.bar || p.label)), () => document.querySelector('.touch-fabs .fab-menu')]))
-  if (!shown.some((l) => /^INTERACT/.test(l)) && !shown.some((l) => /BACK TO ROOM/.test(l))) later.push(['INTERACT (shows once you reach a place)', btn(/^INTERACT/)])
-  if (!shown.some((l) => /BACK TO ROOM/.test(l))) later.push(['BACK TO ROOM (shows once a place is open)', btn(/BACK TO ROOM/)])
+  const shown = out.map((u) => u.label), has = (re) => shown.some((l) => re.test(l))
+  const find = (sel, label) => () => [...document.querySelectorAll(sel)].find((b) => !hiddenEl(b) && b.innerText.replace(/^–/, '').trim() === label) || null
+  const pill = (name) => find('.pm .lb, .pd-nav .bt, .pd-tabs .bt', name), menu = () => document.querySelector('.pd .pd-menu')
+  const later = [], phoneMenu = !!document.querySelector('.pd.is-joystick')
+  const listed = (list, name) => list.forEach((p) => { const l = barName(p); if (!shown.includes(l)) later.push(phoneMenu
+    ? [`${l} (in the menu: tap the menu button first${name === 'Work' ? '' : `, then ${name}`})`, find('.big', l), () => pill(name)() || menu()]
+    : [`${l} (in the ${name} list: ${document.querySelector('.pd') ? 'tap' : 'click'} ${name} first)`, find('.big', l), pill(name)]) })
+  if (phoneMenu || has(/^Work$/)) listed(SPOTS, 'Work')
+  if (phoneMenu || has(/^Life$/)) listed(FUN_SPOTS, 'Life')
+  if (phoneMenu && !has(/^Settings$/)) ['Instructions', 'Settings'].forEach((l) => later.push([`${l} (in the menu: tap the menu button first)`, pill(l), menu]))
+  const go = () => [...document.querySelectorAll('.dk-go, .pd-go, .pd-interact')].find((b) => !hiddenEl(b) && !b.disabled) || null
+  const back = () => [...document.querySelectorAll('.dk-back, .pd-back')].find((b) => !hiddenEl(b) && b.getBoundingClientRect().width > 0) || null
+  if (!has(/^interact/i) && !has(/^Back$/)) later.push(['INTERACT (shows once you reach a place)', go])
+  if (!has(/^Back$/)) later.push(['Back (shows once a place is open)', back])
   later.forEach(([label, find, opens], i) => { const id = `l${i + 1}`; map.set(id, { find, opens }); out.push({ id, label, kind: 'button', where: 'appears later' }) })
   NATE_UI.map = map
   return out
@@ -437,12 +239,14 @@ const uiOpener = (target) => { const el = NATE_UI.map.get(target)?.opens?.(); re
 
 // Nate never lands on top of the site's own UI: these are the boxes he steers clear of (cards, cues, bars,
 // panels, buttons), read fresh from the page each time he places something
-const NATE_AVOID = 'button, a[href], input, .look-cue, .hud-dock, .bar-panel, .name-tag, [role="dialog"], [class*="-card"], [class*="-panel"], [class*="-cue"]'
+const NATE_AVOID = '.surf, .blk, .pd-go, .name-tag, .joystick, .cert-card, .cert-box, .rotate-back-card'
 function uiRects(kb = 0) {
   const W = window.innerWidth, H = window.innerHeight - kb, out = []
   for (const el of document.querySelectorAll(NATE_AVOID)) {
-    if (el.closest('.nate-buddy')) continue
-    const r = el.getBoundingClientRect()
+    if (el.closest('.nate-buddy') || hiddenEl(el)) continue
+    let r = el.getBoundingClientRect()
+    // a phone's bar on its way to a new height counts as already there, so Nate makes room as it grows, not after
+    if (el.dataset.h && !isLocked()) r = new DOMRect(r.left, r.bottom - el.dataset.h, r.width, +el.dataset.h)
     if (r.width < 4 || r.height < 4 || r.right <= 0 || r.bottom <= 0 || r.left >= W || r.top >= H) continue
     if (r.width * r.height > W * H * .5) continue // a full-screen layer, not a box
     const cs = window.getComputedStyle(el)
@@ -502,7 +306,7 @@ function TypeField({ inputRef, value, onChange, placeholder, label, readOnly, on
   </>
 }
 
-function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, onHelloLock }) {
+function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, onHelloLock, onTour }) {
   const touch = isTouch()
   const closeUpRef = useRef(closeUp); closeUpRef.current = closeUp
   const dot = useRef(null), mouse = useRef({ x: -100, y: -100, seen: false }), pos = useRef(null)
@@ -528,7 +332,8 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
 
   // while he's being asked, the keyboard is his (the room and close-ups ignore it)
   useEffect(() => { const on = mode === 'ask' || mode === 'busy'; document.body.classList.toggle('nate-open', on); return () => document.body.classList.remove('nate-open') }, [mode])
-  useEffect(() => { if (locked) { setMode('idle'); setAns(null) } }, [locked])
+  useEffect(() => { if (locked) { setMode((m) => (m === 'hello' ? m : 'idle')); setAns(null) } }, [locked])
+  const asking = () => modeRef.current === 'hello' && helloNow.current?.kind === 'start'
   // after Start exploring: he floats up once, says how to call him, and goes after 3 s
   const helloRef = useRef(null)
   // while his end-of-walkthrough "Need me? Press N" is up, the room doesn't walk (arrow keys / WASD)
@@ -544,7 +349,8 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
     if (!hello?.n) return undefined
     if (hello.kind === 'say' && modeRef.current !== 'idle' && modeRef.current !== 'hello') return undefined // he's busy talking with you
     setHelloAt(null); setMode('hello')
-    const t = window.setTimeout(() => setMode((m) => (m === 'hello' ? 'idle' : m)), hello.kind === 'start' ? 3000 : hello.kind === 'say' ? (hello.ms || (hello.long ? 4000 : 3400)) : touch ? 3400 : 2800)
+    if (hello.kind === 'start') return undefined // (the first hello waits for an answer: Skip, or Show me around)
+    const t = window.setTimeout(() => setMode((m) => (m === 'hello' ? 'idle' : m)), hello.kind === 'skip' ? 6000 : hello.kind === 'say' ? (hello.ms || (hello.long ? 4000 : 3400)) : touch ? 3400 : 2800)
     return () => window.clearTimeout(t)
   }, [hello])
 
@@ -594,6 +400,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
     const k = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
       const md = modeRef.current
+      if (asking()) return
       if (e.key === 'Escape' && md !== 'idle') { e.preventDefault(); close(); return }
       if (e.key !== 'n' && e.key !== 'N') return
       // in his empty box, a capital N (Shift+N) is a letter, so a question can still start with N
@@ -608,10 +415,15 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
   }, [open, close])
   // laptop: a click anywhere outside him closes him, like Esc (phones: a tap doesn't; pressing and holding again does)
   const helloNow = useRef(hello); helloNow.current = hello
+  // the paper put back: his how-to for the game goes with it
+  useEffect(() => {
+    const on = () => { if (modeRef.current === 'hello' && helloNow.current?.sticky) setMode('idle') }
+    window.addEventListener('paper-quit', on); return () => window.removeEventListener('paper-quit', on)
+  }, [])
   useEffect(() => {
     if (mode === 'idle' || mode === 'bubble' || touch) return undefined
     const down = (e) => {
-      if (modeRef.current === 'hello' && helloNow.current?.sticky) return // the paper-toss how-to stays put while you click to turn and aim
+      if (asking() || (modeRef.current === 'hello' && helloNow.current?.sticky)) return // the paper-toss how-to stays put while you click to turn and aim
       if (!e.target?.closest?.('.nate-pill-wrap, .nate-box, .nate-bubble') && !guideEl.current?.contains(e.target)) close()
     }
     window.addEventListener('pointerdown', down, true)
@@ -622,7 +434,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
   // is cancelled (a pointercancel goes to it) and the click its release would make is swallowed.
   useEffect(() => {
     if (!touch) return undefined
-    let t = 0, start = null
+    let t = 0, ringT = 0, start = null
     const cancel = (e) => {
       // a quick tap (not on a button) while he's up: the text box folds back into the bubble, the answer card
       // minimises into it (the conversation kept); otherwise a short reminder that holding closes him
@@ -632,7 +444,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
         const p = { x: start.x, y: start.y }
         setTapHint({ ...pickSpot(210, 34, [{ x: p.x - 105, y: p.y - 70 }, { x: p.x - 105, y: p.y + 36 }, { x: p.x - 220, y: p.y - 17 }, { x: p.x + 12, y: p.y - 17 }], uiRects()), k: Date.now() })
       }
-      window.clearTimeout(t); t = 0; start = null; setHold(null)
+      window.clearTimeout(t); window.clearTimeout(ringT); t = 0; start = null; setHold(null)
     }
     // what the press started is called off, and its release does nothing
     const takeOver = (s0) => {
@@ -644,9 +456,14 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
       window.addEventListener('pointerup', up, true)
       window.setTimeout(() => { window.removeEventListener('pointerup', up, true); done() }, 8000)
     }
+    // (inside a close-up the ring only starts after 2 s of holding, so ordinary taps and presses on its own
+    // controls never set it off; in the room it starts at once)
     const begin = (e) => {
       if (locked || e.__toss || document.documentElement.hasAttribute('data-lock')) return
-      start = { x: e.clientX, y: e.clientY, id: e.pointerId, target: e.target, onControl: !!e.target?.closest?.('button,a') }; setHold({ x: start.x, y: start.y, k: Date.now() })
+      const wait = closeUpRef.current ? 2000 : 0
+      start = { x: e.clientX, y: e.clientY, id: e.pointerId, target: e.target, onControl: !!e.target?.closest?.('button,a') }
+      if (wait) { const s1 = start; ringT = window.setTimeout(() => { if (start === s1) setHold({ x: s1.x, y: s1.y, k: Date.now() }) }, wait) }
+      else setHold({ x: start.x, y: start.y, k: Date.now() })
       t = window.setTimeout(() => {
         const s0 = start
         takeOver(s0)
@@ -658,7 +475,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
           { x: f.x - S - 34, y: f.y - S / 2 }, { x: f.x + 34, y: f.y - S / 2 }, { x: f.x - S / 2, y: f.y + 34 },
         ], uiRects())
         t = 0; start = null; setHold(null); navigator.vibrate?.(12); parked.current = false; setAns(null); setText(''); setBub({ x: best.x, y: best.y, fx: rc.x - best.x - S / 2, fy: rc.y - best.y - S / 2 }); setMode('bubble')
-      }, HOLD_MS)
+      }, wait + HOLD_MS)
     }
     // the room: after the 3D scene has had its say (a press on the paper is the paper's, not Nate's)
     const down = (e) => { if (e.target?.tagName === 'CANVAS') begin(e) }
@@ -666,7 +483,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
     // cues and text boxes (and sliders, which are held to drag) stay theirs.
     const downIn = (e) => {
       if (!closeUpRef.current || e.target?.tagName === 'CANVAS' || !e.target?.closest) return
-      if (e.target.closest('.nate-buddy, .touch-fabs, .hud-dock, .bar-panel, .look-cue, input, textarea, select, [contenteditable="true"], [role="slider"]')) return
+      if (e.target.closest('.nate-buddy, .dk, .pd, .pd-go, .cue, .cu-corner, input, textarea, select, [contenteditable="true"], [role="slider"]')) return
       begin(e)
     }
     const move = (e) => { if (start && e.pointerId === start.id && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) cancel() } // a drag, not a tap
@@ -877,8 +694,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
       const y0 = (name && name.bottom > 0 && name.bottom < H / 2 ? name.bottom : 64) + 18
       for (let k = 0; k < 8; k++) cands.push({ x: cx, y: y0 + k * 46 })
     } else {
-      const bar = document.querySelector('.hud-dock')?.getBoundingClientRect()
-      const y0 = (bar && bar.top > H / 2 ? bar.top : H - 80) - 24 - h
+      const y0 = H - BAR_H.laptop - 16 - h
       for (let k = 0; k < 10; k++) cands.push({ x: cx, y: y0 - k * 44 })
     }
     const best = pickSpot(w, h, cands, rs)
@@ -1092,11 +908,10 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
   useEffect(() => {
     if (!touch || (mode !== 'ask' && mode !== 'busy' && mode !== 'answer')) return undefined
     let raf = 0
-    const mo = new MutationObserver((list) => {
-      const panel = (n) => n.nodeType === 1 && (n.matches?.('.bar-panel') || n.querySelector?.('.bar-panel'))
-      if (list.some((m) => [...m.addedNodes, ...m.removedNodes].some(panel))) { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setTick((n) => n + 1)) }
-    })
-    mo.observe(document.body, { childList: true, subtree: true })
+    const mo = new MutationObserver(() => {
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setTick((n) => n + 1))
+    }), bar = document.querySelector('.pd')
+    if (bar) mo.observe(bar, { attributes: true, attributeFilter: ['data-h'] })
     return () => { mo.disconnect(); cancelAnimationFrame(raf) }
   }, [touch, mode])
   // the box growing out of the bubble: once it's placed, it starts as a bubble-sized circle around his face, sitting
@@ -1171,7 +986,9 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
         <p>{hello?.kind === 'say' ? hello.text
           : hello?.kind === 'start'
           ? <>Hi! I’m Nate, and I’ll show you how to navigate Sameer’s portfolio.</>
+          : hello?.kind === 'skip' ? hello.text
           : touch ? <>Need me? Press and hold anywhere.</> : <>Need me? Press <kbd className="nate-key">N</kbd> anytime.</>}</p>
+        {hello?.kind === 'start' && <span className="nate-ask"><button type="button" className="bt" onClick={() => { setMode('idle'); onTour?.(false) }}>Skip</button><button type="button" className="bt" onClick={() => { setMode('idle'); onTour?.(true) }}>Show me around</button></span>}
       </motion.div>
     </motion.div>}</AnimatePresence>
     {mode === 'guide' && hl && guide && (hl.sketch
@@ -1230,197 +1047,9 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
   </div>
 }
 
-// a disco ball, for the speaker's party-lights button
-const DiscoIcon = ({ s = 18 }) => <svg viewBox="0 0 24 24" width={s} height={s} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5v17M5 7.5h14M5 16.5h14M8.4 4.3c-1.6 4.9-1.6 10.5 0 15.4M15.6 4.3c1.6 4.9 1.6 10.5 0 15.4"/></svg>
-// Phones in "buttons" mode: a menu of the fun corners (camera, speaker, the dogs)
-const FUN_SPOTS = [
-  { id: 'photos', label: 'Photos', sub: 'Camera' },
-  { id: 'music', label: 'Song picks', sub: 'Speaker' },
-  { id: 'pets', label: 'Rio & Bruno', sub: 'Pet them' },
-]
-const OB = (d) => <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{d}</svg>
-const OB_ICONS = {
-  settings: OB(<><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></>),
-  work: OB(<><rect x="3.5" y="7" width="17" height="12.5" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17"/></>),
-  play: OB(<><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/></>),
-  help: OB(<><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17.2h.01"/></>),
-}
-// phones, buttons mode: every work spot in one list, opened from Places
-function PlacesPanel({ hotspot, onGo, preview = false }) {
-  return <div className="bar-panel fun-panel" role="dialog" aria-label="Places">
-    <h4>Work</h4>
-    {SPOTS.map((s) => <button key={s.id} className={`fun-row${hotspot === s.id ? ' here' : ''}${preview ? ' is-preview' : ''}`} disabled={preview} onClick={() => onGo(s.id)}><span className="fun-ico">{CUES[s.id]?.icon}</span><span className="fun-text"><b>{s.label}</b><small>{s.object}</small></span>{hotspot === s.id && <small className="fun-here">You’re here</small>}</button>)}
-  </div>
-}
-function FunPanel({ onGo, hotspot, preview = false }) {
-  return <div className="bar-panel fun-panel" role="dialog" aria-label="Fun stuff">
-    <h4>Off the clock</h4>
-    {FUN_SPOTS.map((f) => <button key={f.id} className={`fun-row${hotspot === f.id ? ' here' : ''}${preview ? ' is-preview' : ''}`} disabled={preview} onClick={() => onGo(f.id)}><span className="fun-ico">{CUES[f.id]?.icon}</span><span className="fun-text"><b>{f.label}</b><small>{f.sub}</small></span>{hotspot === f.id && <small className="fun-here">You’re here</small>}</button>)}
-  </div>
-}
-const BAR_FOLD = 900 // px: below this the laptop bar folds the five shortcuts into Work (keeps clear of Nate)
-let panelWaitT = 0 // (a menu waiting for Nate to move: see toggle)
-function BottomBar({ hour, auto, onHour, onAuto, hotspot: hotspotNow, onGo: goNow, onOpen, interacting, onBack, locked, spotsLocked = locked, workLocked = spotsLocked, playLocked = spotsLocked, teach, showDisco, disco, onDisco, buttonsMode, moveMode, onMoveMode, onView }) {
-  // picking a place from the bar: until the camera gets there, the bar shows that place (not whatever
-  // the camera sweeps past on the way), so only the button you chose turns black
-  const [goingTo, setGoingTo] = useState(null)
-  useEffect(() => { if (!goingTo) return undefined; const t = window.setTimeout(() => setGoingTo(null), 2200); return () => window.clearTimeout(t) }, [goingTo])
-  // the moment the camera settles on the chosen place, hand back to the live spot (INTERACT shows straight away)
-  useEffect(() => { if (goingTo && hotspotNow === goingTo) setGoingTo(null) }, [goingTo, hotspotNow])
-  const onGo = (id) => { setGoingTo(id); goNow(id) }
-  const hotspot = goingTo || hotspotNow
-  const [panel, setPanel] = useState(null)
-  const ref = useRef(null)
-  // laptop: on narrower windows the five shortcuts fold into one Work button so the bar stays on one row
-  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth < BAR_FOLD)
-  useEffect(() => { const on = () => setNarrow(window.innerWidth < BAR_FOLD); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on) }, [])
-  useEffect(() => { if (!narrow && panel === 'work') setPanel(null) }, [narrow, panel])
-  useEffect(() => {
-    if (!panel) return undefined
-    const close = (e) => { if (!(ref.current?.contains(e.target) || e.target.closest?.('.hud-dock'))) shut() }
-    const esc = (e) => { if (e.key === 'Escape') shut() }
-    window.addEventListener('pointerdown', close); window.addEventListener('keydown', esc)
-    return () => { window.removeEventListener('pointerdown', close); window.removeEventListener('keydown', esc) }
-  }, [panel])
-  // closing a menu: it fades out first (Nate, if he's above it, then glides back down)
-  const panelNow = useRef(panel); panelNow.current = panel
-  const shut = () => {
-    if (!panelNow.current) return
-    const b = document.body.classList
-    window.clearTimeout(panelWaitT); b.remove('panel-wait', 'panel-reveal')
-    if (reducedMotion()) { setPanel(null); return }
-    b.add('panel-out')
-    panelWaitT = window.setTimeout(() => { setPanel(null); b.remove('panel-out') }, 150)
-  }
-  const toggle = (name) => {
-    const opening = panel !== name
-    if (!opening) { shut(); return }
-    const b = document.body.classList; b.remove('panel-out')
-    // phones, with Nate's box open: the menu is laid out but unseen while he glides up out of its way; it starts
-    // fading in as he settles, so the two read as one movement
-    if (isTouch() && (b.contains('nate-open') || b.contains('nate-card')) && !reducedMotion()) {
-      b.remove('panel-reveal'); b.add('panel-wait')
-      window.clearTimeout(panelWaitT); panelWaitT = window.setTimeout(() => { b.remove('panel-wait'); b.add('panel-reveal'); panelWaitT = window.setTimeout(() => b.remove('panel-reveal'), 320) }, GLIDE_MS - 60)
-    }
-    setPanel(name)
-  }
-  useEffect(() => { window.dispatchEvent(new CustomEvent('bar-panel', { detail: panel })) }, [panel])
-  // the walkthrough's shortcut demo opens and closes panels itself
-  useEffect(() => { const on = (e) => setPanel(e.detail); window.addEventListener('bar-demo', on); return () => window.removeEventListener('bar-demo', on) }, [])
-  useEffect(() => { const on = (e) => setOpen(e.detail); window.addEventListener('menu-demo', on); return () => window.removeEventListener('menu-demo', on) }, [])
-  // during the first-visit walkthrough only Instructions and the appearance slider work
-  const here = locked || goingTo ? null : ALL_SPOTS.find((s) => s.id === hotspot)
-  // Phones: the bar folds away into one menu button so the room gets the screen.
-  // Only the action that matters right now (INTERACT / BACK TO ROOM) floats beside it.
-  const compact = isTouch()
-  const [open, setOpen] = useState(false)
-  // phone: while the menu is open, the close-up controls (page / photo buttons, rotate cue) step aside
-  useEffect(() => { if (buttonsMode) setOpen(false) }, [buttonsMode]) // the buttons bar has no menu to stay open
-  useEffect(() => { document.body.classList.toggle('menu-open', open && !buttonsMode); return () => document.body.classList.remove('menu-open') }, [open, buttonsMode])
-  useEffect(() => { if (interacting) setOpen(false) }, [interacting])
-  // phones in buttons mode: the full bar stays open in the room (close-ups keep the floating buttons)
-  const sheet = compact && (open || (buttonsMode && !interacting))
-  if (compact && !sheet) return <motion.div key="fabs" className="touch-fabs" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .4 }}>
-    {/* one at a time: BACK TO ROOM leaves before INTERACT comes in, so the two never stack and push the column up */}
-    <AnimatePresence mode="wait">
-      {interacting
-        ? <motion.div key="back" className="fab-row" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: .1 } }} transition={{ duration: .18 }}>
-            {showDisco && <motion.button initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { delay: .8, duration: .35 } }} exit={{ opacity: 0, transition: { duration: .15 } }} className={`fab-disco${disco ? ' on' : ''}`} onClick={onDisco} aria-pressed={disco} aria-label={disco ? 'Turn off disco lights' : 'Turn on disco lights'}><DiscoIcon s={20}/>DISCO</motion.button>}
-            <button className="fab-action" onClick={onBack}><Arrow dir="left"/> BACK TO ROOM</button>
-          </motion.div>
-        : here && <motion.button key="interact" className="fab-action" onClick={onOpen} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .18 }}>INTERACT <Arrow/></motion.button>}
-    </AnimatePresence>
-    {!buttonsMode && <button className={`fab-menu${spotsLocked ? ' is-locked' : ''}`} disabled={spotsLocked} onClick={() => setOpen(true)} aria-label={locked ? 'Menu (available after the walkthrough)' : 'Open menu'}>
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-    </button>}
-  </motion.div>
-  const keepOpen = compact && buttonsMode && !interacting
-  // phones in buttons mode: one tall row (icon over label) — time, places, personal, help — with Nate beside it
-  // which tab the place you're at belongs to (it stays black while you're there)
-  const atGroup = locked ? null : SPOTS.some((x) => x.id === hotspot) ? 'work' : FUN_SPOTS.some((x) => x.id === hotspot) ? 'play' : null
-  if (keepOpen) return <motion.div key="onebar" ref={ref} className="hud-dock is-sheet is-buttons is-onebar" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .45, ease: [.2, .8, .2, 1] }}>
-    {panel === 'settings' && <SettingsPanel hour={hour} auto={auto} onHour={onHour} onAuto={onAuto} moveMode={moveMode} onMoveMode={(m) => { onMoveMode?.(m); shut() }} onView={(v) => { setPanel(null); onView?.(v) }}/>}
-    {panel === 'help' && <HelpPanel moveMode={moveMode}/>}
-    {panel === 'work' && <PlacesPanel preview={!!teach} hotspot={locked ? null : hotspot} onGo={(id) => { shut(); onGo(id) }}/>}
-    {panel === 'play' && <FunPanel preview={!!teach} hotspot={locked ? null : hotspot} onGo={(id) => { shut(); onGo(id) }}/>}
-    <div className="onebar">
-      {/* INTERACT sits just above the bar and stays put; an open Work / Life / Settings card simply covers it */}
-      <AnimatePresence>{here && <motion.button key="sheet-interact" className="fab-action sheet-interact" onClick={onOpen} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: .2 }}>INTERACT <Arrow/></motion.button>}</AnimatePresence>
-      <nav className="onebar-nav" aria-label="Controls">
-        {[['work', 'Work', workLocked], ['play', 'Life', playLocked], ['settings', 'Settings', locked && teach !== 'settings'], ['help', 'Help', false]].map(([id, label, off]) =>
-          <button key={id} className={`ob-btn${panel === id || (!panel && atGroup === id) ? ' on' : ''}${teach === id ? ' teach' : ''}`} onClick={() => toggle(id)} disabled={off} aria-expanded={panel === id}><span className="ob-ico">{OB_ICONS[id]}</span>{label}</button>)}
-      </nav>
-    </div>
-  </motion.div>
-  return <motion.div key="dock" ref={ref} className={`hud-dock${compact ? ' is-sheet' : ''}${keepOpen ? ' is-buttons' : ''}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .45, ease: [.2, .8, .2, 1] }}>
-    {panel === 'time' && <SettingsPanel hour={hour} auto={auto} onHour={onHour} onAuto={onAuto} controls={compact} moveMode={moveMode} onMoveMode={(m) => { onMoveMode?.(m); shut() }} onView={(v) => { setPanel(null); setOpen(false); onView?.(v) }}/>}
-    {panel === 'help' && <HelpPanel moveMode={moveMode}/>}
-    {panel === 'fun' && <FunPanel hotspot={locked ? null : hotspot} onGo={(id) => { setPanel(null); setOpen(false); onGo(id) }}/>}
-    {panel === 'work' && <PlacesPanel hotspot={locked ? null : hotspot} onGo={(id) => { setPanel(null); setOpen(false); onGo(id) }}/>}
-    {/* buttons mode: INTERACT only appears above the bar when you're at something */}
-    <AnimatePresence>{keepOpen && here && <motion.button key="sheet-interact" className="fab-action sheet-interact" onClick={onOpen} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: .2 }}>INTERACT <Arrow/></motion.button>}</AnimatePresence>
-    <nav className={`bottom-bar${keepOpen ? ' has-fun' : ''}`} aria-label="Controls">
-      <div className="bar-section sec-time">
-        {compact
-          ? <button className={`bar-btn settings-btn${panel === 'time' ? ' on' : ''}`} onClick={() => toggle('time')} disabled={locked} aria-expanded={panel === 'time'} aria-label="Settings" title="Settings">{OB_ICONS.settings}</button>
-          : <button className={`bar-icon is-gear${panel === 'time' ? ' open' : ''}`} onClick={() => toggle('time')} disabled={locked} aria-expanded={panel === 'time'} aria-label="Settings" title={locked ? 'Finish the walkthrough first' : 'Settings'}>{OB_ICONS.settings}</button>}
-      </div>
-      <div className="bar-section sec-help">
-        <button className={`bar-btn${panel === 'help' ? ' on' : ''}`} onClick={() => toggle('help')} aria-expanded={panel === 'help'}>Instructions</button>
-      </div>
-      {(!compact || !buttonsMode) && <div className="bar-section sec-fun">
-        <button className={`bar-btn fun-btn${panel === 'fun' ? ' on' : ''}`} onClick={() => toggle('fun')} disabled={spotsLocked} aria-expanded={panel === 'fun'} title={spotsLocked ? 'Finish the walkthrough first' : 'Camera, speaker and the dogs'}>Life</button>
-      </div>}
-      {!compact && narrow && <div className="bar-section sec-work">
-        <button className={`bar-btn fun-btn${panel === 'work' ? ' on' : ''}`} onClick={() => toggle('work')} disabled={spotsLocked} aria-expanded={panel === 'work'} title={spotsLocked ? 'Finish the walkthrough first' : 'Projects, about me, achievements, resume and contact'}>Work</button>
-      </div>}
-      <div className="bar-section sec-spots" role="group" aria-label="Go to">
-        {!(narrow && !compact) && <div className="bar-spots">
-          {SPOTS.map((s) => <button key={s.id} className={hotspot === s.id && !locked ? 'here' : ''} disabled={spotsLocked} onClick={() => { setPanel(null); setOpen(false); onGo(s.id) }} title={spotsLocked ? 'Finish the walkthrough first' : `Go to the ${s.object.toLowerCase()} · ${s.opens}`}>{s.bar || s.label}</button>)}
-        </div>}
-        {compact
-          ? <button className="bar-open is-close" onClick={() => { setPanel(null); setOpen(false) }} aria-label="Close menu"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg> CLOSE</button>
-          : interacting
-          ? <>{showDisco && <button className={`bar-open is-disco${disco ? ' on' : ''}`} onClick={onDisco} aria-pressed={disco} title={disco ? 'Turn off the disco lights' : 'Turn on the disco lights'}><DiscoIcon/> DISCO</button>}
-            <button className="bar-open is-back" onClick={onBack} title="Back to the room"><Arrow dir="left"/> BACK TO ROOM</button></>
-          : <button className="bar-open" onClick={onOpen} disabled={!here} title={here ? (here.id === 'pets' ? 'Pet Rio & Bruno' : `Open ${here.opens.toLowerCase()}`) : locked ? 'Finish the walkthrough first' : 'Walk up to something first'}>INTERACT <Arrow/></button>}
-      </div>
-    </nav>
-  </motion.div>
-}
-
 // Close-ups: a click on the empty space around them goes back to the room on a laptop; on a phone stray touches
-// are ignored, only the BACK TO ROOM button does that.
+// are ignored, only the Back button does that.
 const backdropClose = (onClose) => (e) => { if (!isTouch()) onClose(e) }
-// First-time cue: "drag to look" on laptops (gone on hover), "use the arrows" on phones (gone on touch).
-const isTouch = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
-// A cue for whatever the visitor is standing at: what it is and what it opens.
-// certificate close-up: skip ahead to the next one, or back to the whole wall (no more arrows)
-const CERT_ICONS = {
-  next: <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4.5 12h14M13 6.5l5.5 5.5-5.5 5.5"/></svg>,
-  prev: <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19.5 12h-14M11 6.5 5.5 12l5.5 5.5"/></svg>,
-  all: <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>,
-}
-const SVG = (d) => <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{d}</svg>
-const CUES = {
-  about: { name: 'the books', does: 'read about me', icon: SVG(<><path d="M4 5.5c2.5-1 5-1 8 1 3-2 5.5-2 8-1V19c-2.5-1-5-1-8 1-3-2-5.5-2-8-1z"/><path d="M12 6.5V20"/></>) },
-  projects: { name: 'the computer', does: 'see my projects', icon: SVG(<><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></>) },
-  resume: { name: 'the files', does: 'view my résumé', icon: SVG(<><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></>) },
-  music: { name: 'the speaker', does: 'hear my song picks', icon: SVG(<><rect x="6" y="3" width="12" height="18" rx="3"/><circle cx="12" cy="14" r="3"/><circle cx="12" cy="7.5" r="1"/></>) },
-  achievements: { name: 'my achievements', tap: 'the certificates', does: 'view my achievements and recognitions', icon: SVG(<><circle cx="12" cy="9" r="5"/><path d="M9 13.5 7.5 21l4.5-2.5 4.5 2.5L15 13.5"/></>) },
-  contact: { name: 'the phone', does: 'get in touch', icon: SVG(<><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></>) },
-  pets: { name: 'Rio & Bruno', tap: 'the dogs', does: 'pet them', icon: SVG(<><ellipse cx="12" cy="16" rx="4.2" ry="3.4"/><circle cx="6.2" cy="10.6" r="1.7"/><circle cx="9.6" cy="6.8" r="1.7"/><circle cx="14.4" cy="6.8" r="1.7"/><circle cx="17.8" cy="10.6" r="1.7"/></>) },
-  photos: { name: 'the camera', does: 'see through my lens', icon: SVG(<><path d="M4 8h3l1.6-2.2h6.8L17 8h3v11H4z"/><circle cx="12" cy="13.3" r="3.4"/></>) },
-}
-// Near the desk corner the computer and the certificates above it share a spot. Both are listed, styled
-// like the other cues; the one being looked at is dark, the other grey.
-function DeskCue({ hotspot }) {
-  const active = hotspot === 'achievements' ? 'achievements' : hotspot === 'projects' ? 'projects' : null
-  return <motion.div className={`look-cue cam-cue desk-cue spot-cue${isTouch() ? ' is-touch' : ''}`} {...pop()}>
-    {[['achievements', 'Interact with the certificates', 'Look towards the wall to view achievements'], ['projects', 'Interact with the computer', 'Look towards the computer to interact with it']].map(([id, title, hint]) =>
-      <span key={id} className={`dc-row${active === id ? ' on' : ''}`}><span className="cue-cam">{CUES[id].icon}</span><span className="cue-text"><b>{title}</b><small>{hint}</small></span></span>)}
-  </motion.div>
-}
 // Phone held sideways outside the close-ups that are meant for it: ask to turn it upright.
 // Rendered outside the (possibly turned) app so it reads the right way up.
 function RotateBack() {
@@ -1432,191 +1061,6 @@ function RotateBack() {
     </div>
   </motion.div>, document.body)
 }
-function SpotCue({ id }) {
-  const touch = isTouch(), cue = CUES[id]
-  if (!cue) return null
-  return <motion.div className={`look-cue cam-cue spot-cue${touch ? ' is-touch' : ''}`} {...pop()}>
-    <span className="cue-cam">{cue.icon}</span>
-    <span className="cue-text"><b>Interact with {cue.name}</b><small>{touch ? `Tap ${cue.tap || cue.name} or the Interact button to ${cue.does}` : `Press the Interact button or ↵ to ${cue.does}`}</small></span>
-  </motion.div>
-}
-
-// Laptop walkthrough, step 3: a pointer shows the bar at work (~9 s) — Life opens its menu, a place
-// shortcut walks you there — then the camera glides back to where the walkthrough started.
-const DemoPointer = () => <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M5 3l14 8.5-6.2 1.4L9.6 19z" fill="#1d1f22" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round"/></svg>
-function BarDemo({ sceneRef, startPose, onDone }) {
-  const [ptr, setPtr] = useState(null) // {x, y, click}
-  const startOpen = useRef(typeof document !== 'undefined' && !!document.querySelector('.bar-spots button')) // phones: the menu is still open from the settings step
-  const touch = isTouch()
-  useEffect(() => {
-    let alive = true; const timers = []
-    // times are real milliseconds: a quick, continuous sweep across the shortcuts, no stops on any of them
-    const at = (ms, fn) => timers.push(window.setTimeout(() => { if (alive) fn() }, ms))
-    const centre = (sel, nth) => { const all = document.querySelectorAll(sel), el = nth === 'last' ? all[all.length - 1] : all[0]; if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width * .55, y: r.top + r.height * .6 } }
-    // d: glide time in s; lin: constant speed (the sweep), else eased; jump: appear there without gliding
-    const moveTo = (sel, { nth, d = .35, lin = false, jump = false } = {}) => { const c = centre(sel, nth); if (c) setPtr({ ...c, click: false, d: jump ? 0 : d, lin }) }
-    const click = () => setPtr((p) => p && { ...p, click: true, d: 0 })
-    const panel = (name) => window.dispatchEvent(new CustomEvent('bar-demo', { detail: name }))
-    if (touch) { // phones (joystick): tap ☰, sweep across the shortcuts it shows, tap CLOSE (~3 s)
-      const menu = (v) => window.dispatchEvent(new CustomEvent('menu-demo', { detail: v }))
-      const open = startOpen.current, o = open ? -650 : 0 // already open after the settings step
-      if (open) { menu(true); at(60, () => moveTo('.bar-spots button', { jump: true })) }
-      else { moveTo('.fab-menu', { jump: true }); at(300, click); at(420, () => menu(true)); at(650, () => moveTo('.bar-spots button', { d: .3 })) }
-      at(1000 + o, () => moveTo('.bar-spots button', { nth: 'last', d: .9, lin: true }))
-      at(1950 + o, () => moveTo('.bar-open.is-close', { d: .3 }))
-      at(2300 + o, click); at(2420 + o, () => menu(false))
-      at(2600 + o, () => setPtr(null))
-      at(2900 + o, onDone)
-      return () => { alive = false; timers.forEach(window.clearTimeout); menu(false) }
-    }
-    const folded = !document.querySelector('.bar-spots button')
-    if (folded) { // narrow window: the places live under Work, so open it and sweep down the list (~2.2 s)
-      moveTo('.sec-work .bar-btn', { jump: true })
-      at(300, click); at(400, () => panel('work'))
-      at(550, () => moveTo('.fun-row', { d: .3 }))
-      at(900, () => moveTo('.fun-row', { nth: 'last', d: .9, lin: true }))
-      at(1900, () => { panel(null); setPtr(null) })
-      at(2200, onDone)
-    } else { // wide window: one sweep along the bar, Projects to Contact me (~1.8 s)
-      moveTo('.bar-spots button', { jump: true })
-      at(250, () => moveTo('.bar-spots button', { nth: 'last', d: 1.1, lin: true }))
-      at(1500, () => setPtr(null))
-      at(1800, onDone)
-    }
-    return () => { alive = false; timers.forEach(window.clearTimeout); panel(null) }
-  }, [sceneRef, startPose, onDone, touch])
-  return <>
-    <motion.div className={`look-cue tour-cue demo-cue${touch ? ' is-touch' : ''}`} {...pop()}>
-      <NateHead step="Step 4 of 5"/>
-      {touch
-        ? <><b>Quick access is in the menu</b><small>Tap ☰ for every spot, Life, settings and help</small></>
-        : <><b>The bar takes you anywhere</b><small>Life opens the camera, speaker and dogs · the others walk you straight there</small></>}
-    </motion.div>
-    <AnimatePresence>{ptr && <motion.div key="ptr" className="demo-pointer" initial={{ opacity: 0, x: ptr.x, y: ptr.y }} animate={{ opacity: 1, x: ptr.x, y: ptr.y, scale: ptr.click ? .82 : 1 }} exit={{ opacity: 0 }} transition={{ x: { duration: ptr.d ?? .35, ease: ptr.lin ? 'linear' : [.45, 0, .2, 1] }, y: { duration: ptr.d ?? .35, ease: ptr.lin ? 'linear' : [.45, 0, .2, 1] }, scale: { duration: .22, ease: 'easeOut' }, opacity: { duration: .35 } }}>{touch ? <span className="demo-tap"/> : <DemoPointer/>}</motion.div>}</AnimatePresence>
-  </>
-}
-
-// Walkthrough: where the settings are. The pointer opens them, they stay open for a moment, then close.
-function SettingsDemo({ onDone, moveMode, n }) {
-  const [ptr, setPtr] = useState(null)
-  const touch = isTouch(), buttons = touch && moveMode === 'buttons'
-  useEffect(() => {
-    let alive = true; const timers = []
-    const at = (ms, fn) => timers.push(window.setTimeout(() => { if (alive) fn() }, ms))
-    const find = () => buttons ? [...document.querySelectorAll('.ob-btn')].find((b) => /settings/i.test(b.textContent)) : document.querySelector(touch ? '.settings-btn' : '.bar-icon.is-gear')
-    const moveTo = (jump) => { const el = find(); if (!el) return; const r = el.getBoundingClientRect(); setPtr({ x: r.left + r.width * .55, y: r.top + r.height * .6, click: false, d: jump ? 0 : .35 }) }
-    const click = () => setPtr((p) => p && { ...p, click: true, d: 0 })
-    const panel = (name) => window.dispatchEvent(new CustomEvent('bar-demo', { detail: name }))
-    const menu = (v) => window.dispatchEvent(new CustomEvent('menu-demo', { detail: v }))
-    const sheet = touch && !buttons // phones (joystick): the settings button lives in the ☰ menu
-    if (sheet) menu(true)
-    at(sheet ? 450 : 150, () => moveTo(true))
-    at(sheet ? 800 : 500, click)
-    at(sheet ? 920 : 620, () => { panel(buttons ? 'settings' : 'time'); setPtr((p) => p && { ...p, click: false }) })
-    at(sheet ? 1300 : 1000, () => setPtr(null))
-    let finished = false
-    at(sheet ? 2420 : 2120, () => panel(null)) // open for 1.5 s; phones: the menu stays open, the shortcuts step carries on from here
-    at(sheet ? 2770 : 2470, () => { finished = true; onDone() })
-    return () => { alive = false; timers.forEach(window.clearTimeout); panel(null); if (sheet && !finished) menu(false) }
-  }, [onDone, touch, buttons])
-  return <>
-    <motion.div className={`look-cue tour-cue demo-cue${touch ? ' is-touch' : ''}`} {...pop()}>
-      <NateHead step={`Step ${n} of 5`}/>
-      <b>Settings</b><small>Change the time of day, or switch between this 3D room and the classic 2D site</small>
-    </motion.div>
-    <AnimatePresence>{ptr && <motion.div key="ptr" className="demo-pointer" initial={{ opacity: 0, x: ptr.x, y: ptr.y }} animate={{ opacity: 1, x: ptr.x, y: ptr.y, scale: ptr.click ? .82 : 1 }} exit={{ opacity: 0 }} transition={{ x: { duration: ptr.d ?? .35, ease: [.45, 0, .2, 1] }, y: { duration: ptr.d ?? .35, ease: [.45, 0, .2, 1] }, scale: { duration: .22, ease: 'easeOut' }, opacity: { duration: .35 } }}>{touch ? <span className="demo-tap"/> : <DemoPointer/>}</motion.div>}</AnimatePresence>
-  </>
-}
-
-// Nate runs the walkthrough: each step's card carries his name at the top (the step's own words stay as they were)
-const NateHead = ({ step }) => <span className="nate-head-row">
-  <span className="nate-head-id"><span className="nate-face"><AiIcon size={12}/></span>Nate</span>
-  {step && <span className="tour-step">{step}</span>}
-</span>
-const HoldIcon = () => <svg className="nate-hold-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="9" r="3.2"/><circle cx="12" cy="9" r="7" strokeDasharray="3 3"/><path d="M12 13v8"/></svg>
-// The walkthrough's last word from Nate, before the card of things to explore: how to call him from now on
-// Shown once at the start, after the look-around cue: what there is to find in the room.
-function ExploreCue({ onDismiss, total = 3 }) {
-  const touch = isTouch()
-  return <motion.div className={`look-cue explore-cue${touch ? ' is-touch' : ''}`} {...pop()}>
-    <span className="tour-step">Step {total} of {total}</span>
-    <b>Things to explore</b>
-    <ul className="explore-rows">{ALL_SPOTS.map((s) => <li key={s.id}><span className="cue-cam">{CUES[s.id]?.icon}</span><span className="ex-name">{s.label}</span><small>{s.object}</small></li>)}
-    </ul>
-    <small className="explore-foot">{touch ? 'Walk up to one, or use the menu to go straight there' : 'Walk up to one, or use the shortcuts in the bar'}</small>
-    <button className="tour-start" onClick={onDismiss}>Start exploring <Arrow dir="right" size={16}/></button>
-  </motion.div>
-}
-
-// First-visit walkthrough: walk → look around → see what's in the room → start exploring.
-// Each step waits for the visitor to actually do it.
-function TourCue({ step, onDone, moveMode, mini = false }) {
-  const touch = isTouch(), buttons = touch && moveMode === 'buttons'
-  // phones, buttons mode, once the menu being taught opens: 'ask' (tap Work) fades 'out', then ~1 s later
-  // 'close' (tap again to close it) fades in
-  const [phase, setPhase] = useState('ask'), menuOpen = phase === 'close'
-  useEffect(() => {
-    if (buttons && (step === 'walk' || step === 'play' || step === 'settings')) {
-      const want = step === 'walk' ? 'work' : step === 'play' ? 'play' : 'settings'; let seen = false, t = 0
-      let swap = 0
-      const onPanel = (e) => {
-        if (e.detail === want) { seen = true; setPhase('out'); window.clearTimeout(swap); swap = window.setTimeout(() => setPhase((p) => (p === 'out' ? 'close' : p)), 1000) }
-        else if (!e.detail && seen && !t) { window.clearTimeout(swap); setPhase('out'); t = window.setTimeout(onDone, 300) }
-      }
-      window.addEventListener('bar-panel', onPanel)
-      return () => { window.removeEventListener('bar-panel', onPanel); window.clearTimeout(t); window.clearTimeout(swap) }
-    }
-    if (step === 'walk') {
-      let t = 0
-      const onKey = (e) => { if ((e.key.startsWith('Arrow') || (/^[wasd]$/i.test(e.key) && !e.target?.closest?.('input,textarea'))) && !t) t = window.setTimeout(onDone, 700) }
-      const onJoy = () => { if (!t) t = window.setTimeout(onDone, 900) }
-      const onSpot = () => { if (!t) t = window.setTimeout(onDone, 1600) }
-      window.addEventListener('keydown', onKey); window.addEventListener('joystick-move', onJoy); window.addEventListener('spot-go', onSpot)
-      return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('joystick-move', onJoy); window.removeEventListener('spot-go', onSpot); window.clearTimeout(t) }
-    }
-    if (step === 'look') {
-      let down = null, moved = 0, done = false
-      const onDown = (e) => { if (!e.target.closest?.('button,a,input,.bar-panel,.hud-dock')) { down = { x: e.clientX, y: e.clientY }; moved = 0 } }
-      const onMove = (e) => { if (!down || done) return; moved += Math.hypot(e.clientX - down.x, e.clientY - down.y); down = { x: e.clientX, y: e.clientY }; if (moved > 18) { done = true; window.setTimeout(onDone, 300) } }
-      const onUp = () => { down = null }
-      window.addEventListener('pointerdown', onDown); window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp)
-      return () => { window.removeEventListener('pointerdown', onDown); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp) }
-    }
-    return undefined
-  }, [step, onDone, buttons])
-  const n = step === 'walk' ? 1 : step === 'play' ? 2 : step === 'settings' ? 3 : buttons ? 4 : 2
-  return <motion.div className={`look-cue tour-cue${touch ? ' is-touch' : ''}${phase !== 'ask' ? ' is-open' : ''}`} initial={pop().initial} animate={phase === 'out' ? pop().exit : pop().animate} exit={pop().exit}>
-    <NateHead step={mini ? (buttons ? `Buttons · ${n} of 2` : 'Joystick') : `Step ${n} of 5`}/>
-    {menuOpen
-      ? step === 'settings'
-        ? <><span className="cue-tap">{OB_ICONS.settings}</span><b>Tap Settings again to close it</b><small>Time of day, controls, and the classic 2D site</small></>
-        : <><span className="cue-tap">{OB_ICONS[step === 'walk' ? 'work' : 'play']}</span><b>Tap {step === 'walk' ? 'Work' : 'Life'} again to close it</b><small>{step === 'walk' ? 'These are the places you can visit' : 'A few things from outside work'}</small></>
-      : step === 'settings'
-      ? <><span className="cue-tap">{OB_ICONS.settings}</span><b>Now tap Settings</b><small>Change the time of day, or switch to the classic 2D site</small></>
-      : step === 'play'
-      ? <><span className="cue-tap">{OB_ICONS.play}</span><b>Now tap Life</b><small>The camera, the speaker and my dogs</small></>
-      : step === 'walk'
-      ? buttons
-        ? <><span className="cue-tap">{OB_ICONS.work}</span><b>Tap Work below</b><small>See the places you can visit</small></>
-        : touch
-        ? <><span className="cue-joy"><i/></span><b>Use the joystick to walk</b><small>Try it now: drag the joystick</small></>
-        : <><span className="cue-keys"><span className="cue-arrows"><i><Arrow dir="up" size={12}/></i><i><Arrow dir="left" size={12}/></i><i><Arrow dir="down" size={12}/></i><i><Arrow dir="right" size={12}/></i></span><span className="cue-or">or</span><span className="cue-arrows cue-wasd"><i>W</i><i>A</i><i>S</i><i>D</i></span></span><b>Use the arrow keys or WASD to walk</b><small>Try it now: press any of them</small></>
-      : <>{touch ? <span className="cue-swipe"><svg viewBox="0 0 48 24" width="48" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 12h36M11 7l-5 5 5 5M37 7l5 5-5 5"/><circle cx="24" cy="12" r="4.5" fill="currentColor" stroke="none"/></svg></span> : <span className="cue-mouse"><i/></span>}<b>{touch ? 'Drag on the screen to look around' : 'Click and drag to look around'}</b><small>Try it now</small></>}
-  </motion.div>
-}
-
-// Phones, first thing: how do you want to get around — a joystick, or buttons that take you to each spot?
-function ModeChoice({ onPick }) {
-  return <motion.div className="look-cue mode-cue is-touch" {...pop()}>
-    <NateHead/>
-    <b>How would you like to move around?</b>
-    <div className="mode-opts">
-      <button onClick={() => onPick('joystick')}><span className="mode-ico joy"><i/></span><b>Joystick</b><small>Walk around freely</small></button>
-      <button onClick={() => onPick('buttons')}><span className="mode-ico btns"><i/><i/><i/><i/></span><b>Buttons</b><small>Tap to go to each spot</small></button>
-    </div>
-  </motion.div>
-}
-
 // The iPhone on the desk: wakes up to a lock screen whose notifications are the ways to reach me.
 const CONTACT_LOOK = {
   Mail: { tile: '#1a82fb',
@@ -1627,30 +1071,8 @@ const CONTACT_LOOK = {
     icon: <svg viewBox="0 0 24 24" width="22" height="22" fill="#fff"><path d="M12 2.5a9.6 9.6 0 0 0-3 18.7c.5.1.7-.2.7-.5v-1.7c-2.7.6-3.2-1.2-3.2-1.2-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.3-1.1.6-1.3-2.1-.2-4.4-1.1-4.4-4.8 0-1 .4-1.9 1-2.6-.1-.3-.4-1.2.1-2.6 0 0 .8-.3 2.6 1a9 9 0 0 1 4.8 0c1.8-1.3 2.6-1 2.6-1 .5 1.4.2 2.3.1 2.6.6.7 1 1.6 1 2.6 0 3.7-2.3 4.6-4.4 4.8.3.3.7.9.7 1.8v2.6c0 .3.2.6.7.5A9.6 9.6 0 0 0 12 2.5z"/></svg> },
 }
 const CONTACTS = CONTACT_DATA.map((c) => ({ ...c, ...(CONTACT_LOOK[c.app] || { tile: '#3a3a3c', icon: null }) }))
-// Phones: a cue box sitting in the bottom bar, from the left edge to just before Nate's button, exactly as tall
-// as the button (null on a laptop, or when the screen is turned sideways)
-function useFabCueBox() {
-  const [cueBox, setCueBox] = useState(null)
-  useEffect(() => {
-    if (!isTouch()) return undefined
-    let raf = 0
-    const place = () => {
-      // the bottom fab (the menu; or BACK TO ROOM when it's alone), the cue sits to its left
-      const nate = document.querySelector('.touch-fabs .fab-menu') || document.querySelector('.touch-fabs .fab-action'), r = nate?.getBoundingClientRect()
-      if (r && r.width && !isLocked()) {
-        const box = { left: 14, right: Math.round(window.innerWidth - r.left + 10), bottom: Math.round(window.innerHeight - r.bottom), height: Math.round(r.height) }
-        setCueBox((b) => (b && b.right === box.right && b.bottom === box.bottom && b.height === box.height ? b : box))
-      } else setCueBox(null)
-      raf = requestAnimationFrame(place)
-    }
-    raf = requestAnimationFrame(place)
-    return () => cancelAnimationFrame(raf)
-  }, [])
-  return cueBox
-}
-
 function PhoneScreen({ onClose, getRect, contacts = CONTACTS }) {
-  const [now, setNow] = useState(new Date()), [tapped, setTapped] = useState(false)
+  const [now, setNow] = useState(new Date())
   const [rect, setRect] = useState(null)
   useEffect(() => { const t = window.setInterval(() => setNow(new Date()), 15000); return () => window.clearInterval(t) }, [])
   // Follow the phone's screen in the 3D view (it appears once the camera has settled over it).
@@ -1664,11 +1086,6 @@ function PhoneScreen({ onClose, getRect, contacts = CONTACTS }) {
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   }, [getRect])
-  // the cue only needs a moment: it fades out ~3.5 s after the screen appears (or on the first tap)
-  // phones: the cue sits beside Nate's button in the bottom corner instead of over the phone
-  const cueBox = useFabCueBox()
-  const shown = !!rect
-  useEffect(() => { if (!shown) return undefined; const t = window.setTimeout(() => setTapped(true), 4500); return () => window.clearTimeout(t) }, [shown])
   const time = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\s?[AP]M$/i, '')
   const date = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })
   return <motion.div className="phone-overlay" onClick={backdropClose(onClose)} exit={{ opacity: 0 }} transition={{ duration: .2 }}>
@@ -1682,29 +1099,17 @@ function PhoneScreen({ onClose, getRect, contacts = CONTACTS }) {
       <div className="phone-notes">
         {contacts.map((c, i) => <motion.a key={c.app} className="phone-note" href={c.href} target={c.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer"
           initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .55 + i * .12, duration: .45, ease: [.2, .8, .2, 1] }}
-          onClick={() => setTapped(true)} whileHover={{ y: -1, transition: { duration: .15 } }} whileTap={{ scale: .98, transition: { duration: .1 } }}>
+          whileHover={{ y: -1, transition: { duration: .15 } }} whileTap={{ scale: .98, transition: { duration: .1 } }}>
           <span className="note-icon" style={{ background: c.tile }}>{c.icon}</span>
           <span className="note-text"><span className="note-head"><b>{c.app}</b><small>{i === 0 ? 'now' : `${i * 3}m ago`}</small></span><span>{c.line}</span></span>
         </motion.a>)}
       </div>
       <div className="phone-home"/>
     </div>}
-    {/* the same cue box as the camera and résumé: what the notifications do */}
-    <AnimatePresence>{rect && !tapped && <motion.div key="note-cue" className={`look-cue cam-cue phone-cue${isTouch() ? ' is-touch' : ''}${cueBox ? ' at-fab' : ''}`} onClick={(e) => e.stopPropagation()}
-      style={cueBox ? { left: cueBox.left, right: cueBox.right, bottom: cueBox.bottom, height: cueBox.height } : undefined}
-      {...pop(1)}>
-      <span className="cue-cam"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="12" width="18" height="6" rx="2" opacity=".45"/><path d="M14.5 15.5v4.2l1.3-1.1 1 2.1 1-.5-1-2.1h1.7z" fill="currentColor"/></svg></span>
-      <span className="cue-text"><b>{isTouch() ? 'Tap a notification to open it' : 'Click a notification to open it'}</b><small>{cueBox ? 'Email, LinkedIn or GitHub' : 'Email me, or find me on LinkedIn and GitHub'}</small></span>
-    </motion.div>}</AnimatePresence>
+    <CloseUpBar><div className="surf cu-pill is-words"><BarName sub={`${isTouch() ? 'Tap' : 'Click'} a notification`}>Contact</BarName></div></CloseUpBar>
   </motion.div>
 }
 
-// Phone turning from upright to sideways: an upright phone, a dashed sideways outline and a curved arrow.
-const RotateIcon = () => <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-  <rect x="3" y="7.5" width="8.5" height="13.5" rx="1.8"/><path d="M6.4 18.6h1.7"/>
-  <rect x="13.2" y="12.5" width="8.5" height="6.5" rx="1.5" strokeDasharray="2 1.7" opacity=".5"/>
-  <path d="M7.5 4.6a8.3 8.3 0 0 1 11.4 5.3"/><path d="m16.9 8.6 2.1 1.6 1.2-2.4"/>
-</svg>
 // The open book on the cabinet: once the camera settles over it, the pages about me appear on it.
 // Two spreads (four pages): sketch + intro with an index, then work experience + education.
 // ← → buttons (and arrow keys) turn pages. On an upright phone the book is shown sideways.
@@ -1776,15 +1181,7 @@ function bookPage(L, n, goTo) {
 }
 const bookSpreadOf = (L, sp, goTo) => [bookPage(L, sp * 2, goTo), bookPage(L, sp * 2 + 1, goTo)]
 const BOOK_DEFAULT = bookLayout(defaultBreaks())
-const bookSpread = (page, goTo) => bookSpreadOf(BOOK_DEFAULT, page, goTo)
-const BOOK_LAST = BOOK_DEFAULT.last
 // ← → keys, for the "use the arrows" cues
-const ArrowsIcon = () => <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="8.5" height="10" rx="2"/><rect x="13" y="7" width="8.5" height="10" rx="2"/><path d="m7.8 10-2 2 2 2M16.2 10l2 2-2 2"/></svg>
-// laptop: a cue above the bar (like the "Interact with …" ones) until the arrows are first used
-const ArrowCue = ({ title, hint }) => <motion.div className="look-cue cam-cue arrow-cue" {...pop(.4)}>
-  <span className="cue-cam"><ArrowsIcon/></span><span className="cue-text"><b>{title}</b><small>{hint}</small></span>
-</motion.div>
-
 function BookPages({ onClose, getRect, setSide, book = BOOK, page = null }) {
   const [rect, setRect] = useState(null)
   const [idx, setIdx] = useState(0) // the page (0 … pages − 1); the spread is idx >> 1
@@ -1831,8 +1228,7 @@ function BookPages({ onClose, getRect, setSide, book = BOOK, page = null }) {
     if (n >> 1 !== i >> 1) setFlip({ from: i >> 1, dir: n > i ? 1 : -1, key: Date.now() })
     return n
   })
-  const [hint, setHint] = useState(true) // the cue goes once the pages have been turned
-  const step = (d) => { setHint(false); show(solo ? idx + d : ((idx >> 1) + d) * 2) }
+  const step = (d) => { show(solo ? idx + d : ((idx >> 1) + d) * 2) }
   const goTo = (sp, n) => show(solo && n ? n - 1 : sp * 2)
   useEffect(() => { if (solo) setSide?.(idx % 2 ? 1 : -1) }, [idx, solo, setSide])
   useEffect(() => {
@@ -1848,15 +1244,6 @@ function BookPages({ onClose, getRect, setSide, book = BOOK, page = null }) {
   } : {}
   const first = idx === 0, last = solo ? idx === BOOK_PAGES - 1 : spread === BOOK_LAST
   const stop = (e) => e.stopPropagation()
-  const navBtn = (d) => {
-    const label = d < 0 ? 'Previous page' : 'Next page'
-    const style = solo ? undefined : { left: d < 0 ? Math.max(8, rect.left - 56 - 22) : Math.min(viewW() - 64, rect.left + rect.width + 22), top: rect.top + rect.height / 2 - 28 }
-    return <button className={`book-nav${touch && !solo ? ' show-tip' : ''}${solo ? ` solo-nav ${d < 0 ? 'prev' : 'next'}` : ''}`} style={style} disabled={d < 0 ? first : last} aria-label={label}
-      onClick={(e) => { stop(e); step(d) }}>
-      <Arrow dir={d < 0 ? 'left' : 'right'} size={20}/>
-      {!solo && <span className="book-tip">{label}</span>}
-    </button>
-  }
   // the page turning over: forward, the old right page swings over to become the new left one; back, the reverse
   const leaf = flip && (() => {
     const old = bookSpreadOf(L, flip.from, goTo), now = bookSpreadOf(L, spread, goTo)
@@ -1871,11 +1258,6 @@ function BookPages({ onClose, getRect, setSide, book = BOOK, page = null }) {
   const base = bookSpreadOf(L, spread, goTo)
   const under = flip ? (() => { const old = bookSpreadOf(L, flip.from, goTo); return flip.dir > 0 ? [old[0], base[1]] : [base[0], old[1]] })() : base
   return <motion.div className="phone-overlay" onClick={backdropClose(onClose)} exit={{ opacity: 0 }} transition={{ duration: .2 }}>
-    <AnimatePresence>{!solo && rect && hint && <ArrowCue key="arrows" title="Use the arrows to turn the pages" hint="Click ← → or press the arrow keys"/>}</AnimatePresence>
-    <AnimatePresence>{solo && rect && hint && <motion.div key="book-cue" className="look-cue cam-cue is-touch book-cue" onClick={stop} {...pop(.3)}>
-      <span className="cue-cam"><SwipeIcon/></span>
-      <span className="cue-text"><b>Turn the pages</b><small>Swipe or use the arrow keys</small></span>
-    </motion.div>}</AnimatePresence>
     {rect && <motion.div className="book-live" onClick={stop} {...swipe}
       style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .5 }}>
@@ -1884,8 +1266,11 @@ function BookPages({ onClose, getRect, setSide, book = BOOK, page = null }) {
     </motion.div>}
     {aspect && <div ref={measure} className="book-measure" aria-hidden="true">{Array.from({ length: BOOK_LAST + 1 }, (_, sp) =>
       <div key={sp} className="book-live" style={{ position: 'fixed', left: -100000, top: 0, width: 1000, height: 1000 * aspect, visibility: 'hidden', pointerEvents: 'none' }}><div className="book-spread">{bookSpreadOf(L, sp, () => {})}</div></div>)}</div>}
-    {rect && navBtn(-1)}{rect && navBtn(1)}
-    {solo && rect && <div className="book-pageno" onClick={stop}>Page {idx + 1} of {BOOK_PAGES}</div>}
+    <CloseUpBar><div className="surf cu-pill" onClick={stop}><BarName>About me</BarName>
+      <Count n={solo ? idx + 1 : Math.min(BOOK_PAGES, spread * 2 + 2)} of={BOOK_PAGES}/>
+      <button className="cu-ic o" disabled={first} onClick={() => step(-1)} aria-label="Previous page" title={touch ? undefined : 'Previous page (←)'}><Left/></button>
+      <button className="cu-ic k" disabled={last} onClick={() => step(1)} aria-label="Next page" title={touch ? undefined : 'Next page (→)'}><Right/></button>
+    </div></CloseUpBar>
   </motion.div>
 }
 
@@ -2162,39 +1547,17 @@ function ComputerView({ onClose, getRect }) {
         <span className="mac-drag-cue"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>Drag to look around</span>
       </motion.div>}</AnimatePresence>
       {isTouch() && <>
-        <button className={`cam-nav stack-nav down zoom-btn zoom-one${zoomOpen ? ' on' : ''}`} onClick={(e) => { e.stopPropagation(); setZoomOpen((o) => !o) }} aria-expanded={zoomOpen} aria-label="Zoom"><span className="zoom-face" style={rect.rotated ? { transform: 'rotate(90deg)' } : undefined}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5M10.5 7.5v6M7.5 10.5h6"/></svg><span>Zoom</span></span></button>
-        <AnimatePresence>{zoomOpen && <motion.div key="zoom-pop" className="zoom-pop" onClick={(e) => e.stopPropagation()} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: .18 }}>
-          {/* the screen is shown sideways on an upright phone, so the zoom amount reads sideways with it */}
-          <div className="zoom-pop-in">
-            <TimeSlider label="Zoom" value={(zoom - 1) / (ZMAX - 1) * 5} onChange={(v) => setZoom(1 + v / 5 * (ZMAX - 1))}/>
-            <b style={rect.rotated ? { transform: 'rotate(90deg)' } : undefined}>{zoom.toFixed(1)}×</b>
-          </div>
-        </motion.div>}</AnimatePresence>
+        <CornerBar>
+          <AnimatePresence>{zoomOpen && <motion.div key="zoom" className="surf cu-zoom" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 12 }} transition={{ duration: .2 }}>
+            <TimeSlider turned label="Zoom" value={(zoom - 1) / (ZMAX - 1) * 5} onChange={(v) => setZoom(1 + v / 5 * (ZMAX - 1))}/><b>{zoom.toFixed(1)}×</b>
+          </motion.div>}</AnimatePresence>
+          <button className="bt surf cu-round" onClick={() => setZoomOpen((o) => !o)} aria-expanded={zoomOpen} aria-label="Zoom"><Zoom size={22}/></button>
+        </CornerBar>
+        <div className="surf turn-cue"><Rotate size={18}/>Rotate for a bigger view</div>
       </>}
-      {rect.rotated && <div className="rotate-hint"><RotateIcon/>Rotate your phone for a bigger view</div>}
     </>}
+    {!isTouch() && <CloseUpBar><div className="surf cu-pill is-words"><BarName sub="Click an app to open it">Projects</BarName></div></CloseUpBar>}
   </motion.div>
-}
-
-// Achievements: the camera faces the framed certificates above the iMac; a small caption sits on top.
-// Add entries here ({ title, issuer, year }) as certificates come in.
-// Where the bottom bar's row is on a laptop (null on phones, which have the BACK TO ROOM / menu buttons instead):
-// buttons that belong to a close-up sit beside it, or above its right end when the window is narrow.
-function useBarSpot() {
-  const [dock, setDock] = useState(null)
-  useEffect(() => {
-    let raf = 0
-    const tick = () => {
-      const bar = !document.querySelector('.touch-fabs') && (document.querySelector('.hud-dock .bottom-bar') || document.querySelector('.hud-dock'))
-      const d = bar && bar.getBoundingClientRect()
-      const next = !d ? null : { mode: viewW() - d.right >= 300 ? 'beside' : 'above', right: d.right, mid: d.top + d.height / 2, top: d.top }
-      setDock((p) => (!next ? null : p && p.mode === next.mode && Math.abs(p.right - next.right) + Math.abs(p.top - next.top) + Math.abs(p.mid - next.mid) < 1 ? p : next))
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [])
-  return dock
 }
 
 // The description of one achievement (laptop: the card on the right; phone: the box under the certificate).
@@ -2211,7 +1574,7 @@ function CertDetails({ a }) {
     <p className="cert-summary">{a.summary}</p>
     {a.points.length > 0 && <ul className="cert-points">{a.points.map((p) => <li key={p}>{p}</li>)}</ul>}
     <div className="cert-links">
-      <a className="resume-btn" href={a.image} target="_blank" rel="noreferrer"><OpenIcon/>Open certificate</a>
+      <a className="resume-btn" href={a.image} target="_blank" rel="noreferrer"><Out size={15}/>Open certificate</a>
       {a.project && <a className="resume-btn primary" href={a.project} target="_blank" rel="noreferrer"><CodeIcon/>View project</a>}
     </div>
   </>
@@ -2233,97 +1596,41 @@ function CertFit({ a }) {
   </div>
 }
 
-// a hand swiping right
-const SwipeIcon = () => <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 13V6.5a1.5 1.5 0 0 1 3 0V12"/><path d="M12 11.5v-1a1.5 1.5 0 0 1 3 0v1.5M15 11.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-.6a5 5 0 0 1-4-2l-2.6-3.5a1.5 1.5 0 0 1 2.3-1.9L9 15"/><path d="M15 3.5h5M18 1.5l2 2-2 2"/></svg>
-
 // Achievements: the camera faces the framed certificates above the iMac. Click (or tap) a certificate to
 // see it up close with its description; Next pans out to the wall and in to the next one.
 function AchievementsView({ certId, getRect, onNext, onPrev, onBack, awards: ACHIEVEMENTS = AWARD_LIST }) {
-  const winRef = useRef(true)
   const phone = isTouch() // phones: the wall is shown sideways; a certificate opens upright with its details below
   const [rect, setRect] = useState(null)
   useEffect(() => {
     let raf = 0
     const tick = () => {
       const r = getRect(); setRect((p) => (!r ? null : p && p.id === r.id && Math.abs(p.left - r.left) + Math.abs(p.top - r.top) + Math.abs(p.width - r.width) < 1 ? p : r))
-      // phones: where the buttons start (the details box stops the same distance above them as below the frame)
-      // (and above BACK TO ROOM, which sits higher than a single button on its own)
-      // (a hackathon win keeps a second row of buttons, level with the hidden BACK TO ROOM; a recognition has only
-      // the bottom row, level with Nate)
-      const tops = ['.cert-next', winRef.current || !document.querySelector('.touch-fabs .fab-menu') ? '.touch-fabs .fab-action' : '.touch-fabs .fab-menu'].map((q) => document.querySelector(q)?.getBoundingClientRect().top).filter((t) => t > 0)
-      const b = tops.length ? Math.min(...tops) : null
-      if (b) setBtnTop((p) => (Math.abs((p || 0) - b) < 1 ? p : b))
-      const act = document.querySelector('.touch-fabs .fab-action')?.getBoundingClientRect()
-      const ab = act && act.width ? { right: Math.round(viewW() - act.left + 10), bottom: Math.round(viewH() - act.bottom), height: Math.round(act.height) } : null
-      setActBox((p) => (!ab ? null : p && p.right === ab.right && p.bottom === ab.bottom && p.height === ab.height ? p : ab))
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   }, [getRect])
-  const dock = useBarSpot()
-  const [btnTop, setBtnTop] = useState(null)
-  const [actBox, setActBox] = useState(null)
-  // phones: the swipe cue goes away once they drag across the wall
-  const [dragged, setDragged] = useState(false)
-  useEffect(() => {
-    if (!phone || dragged) return undefined
-    let start = null
-    const down = (e) => { start = [e.clientX, e.clientY] }
-    const move = (e) => { if (start && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 12) setDragged(true) }
-    const up = () => { start = null }
-    window.addEventListener('pointerdown', down); window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
-    return () => { window.removeEventListener('pointerdown', down); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up) }
-  }, [phone, dragged])
   const a = ACHIEVEMENTS.find((x) => x.id === certId)
   const shown = a && rect && rect.id === certId ? a : null
   // a certificate's buttons wait until it's on screen with the room blurred behind it (then stay put while you
-  // flip between certificates); while one is open, BACK TO ROOM steps aside — the way out is the wall first
+  // flip between certificates); while one is open, Back leads to the wall first
   const [certReady, setCertReady] = useState(false)
   useEffect(() => { if (!certId) setCertReady(false); else if (shown) setCertReady(true) }, [certId, shown])
-  useEffect(() => { document.body.classList.toggle('cert-viewing', !!certId); return () => document.body.classList.remove('cert-viewing') }, [certId])
-  const fabCue = useFabCueBox()
   // laptop: the keyboard's ← → do what the on-screen arrows do, on the two hackathon wins
   const certWin = !!certId && ACHIEVEMENTS.find((x) => x.id === certId)?.kind !== 'recognition'
-  winRef.current = certWin
-  const [usedArrows, setUsedArrows] = useState(false)
-  const goNext = () => { setUsedArrows(true); onNext?.() }, goPrev = () => { setUsedArrows(true); onPrev?.() }
   useEffect(() => {
     if (phone || !certWin) return undefined
     const key = (e) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || /input|textarea|select/i.test(e.target?.tagName || '') || e.target?.isContentEditable) return
       if (document.body.classList.contains('menu-open')) return
-      if (e.key === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); setUsedArrows(true); onNext?.() }
-      else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopImmediatePropagation(); setUsedArrows(true); onPrev?.() }
+      if (e.key === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); onNext?.() }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopImmediatePropagation(); onPrev?.() }
     }
     window.addEventListener('keydown', key, true)
     return () => window.removeEventListener('keydown', key, true)
   }, [phone, certWin, onNext, onPrev])
-  // phones: where the certificate's buttons start (the details box stops 16px above): the row above Nate's for the
-  // wins (arrows below, Back to certificates above), Nate's own row for a recognition (just Back to certificates)
-  const phoneTwoRows = shown ? shown.kind !== 'recognition' && ACHIEVEMENTS.filter((x) => x.kind !== 'recognition').length > 1 : false
-  const phoneBtnTop = !phone || !shown ? null : phoneTwoRows ? (actBox ? viewH() - actBox.bottom - actBox.height : null) : (fabCue ? viewH() - fabCue.bottom - fabCue.height : null)
-  const nextStyle = dock ? (dock.mode === 'beside' ? { left: dock.right + 8, bottom: viewH() - dock.mid - 22 } : { right: viewW() - dock.right, bottom: viewH() - dock.top + 8 }) : undefined
+  const wins = ACHIEVEMENTS.filter((x) => x.kind !== 'recognition').length
   return <motion.div className="phone-overlay achv-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .2 }}>
-    <AnimatePresence>{!certId && <motion.div key="wall" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .25 }}>
-      {/* the same cue boxes as "Pinch to zoom" on the résumé; phones also get one for swiping along the wall */}
-      {phone
-        // phones: one box with two rows, like the cue at the desk corner
-        ? <AnimatePresence>{!dragged && <motion.div key="swipe-cue" className="look-cue cam-cue desk-cue is-touch" {...pop(.8)}>
-            <span className="dc-row on"><span className="cue-cam"><SwipeIcon/></span><span className="cue-text"><b>Swipe left to see the whole wall</b><small>Drag across to move along it</small></span></span>
-          </motion.div>}</AnimatePresence>
-        : <motion.div className="look-cue cam-cue achv-cue" {...pop(.8)}>
-            <span className="cue-cam">{CUES.achievements.icon}</span>
-            <span className="cue-text"><b>Start with the two hackathon wins at the top</b><small>Or click any certificate to see what it was for</small></span>
-          </motion.div>}
-    </motion.div>}</AnimatePresence>
-    {/* phones: by Nate's button, for as long as the whole wall is on screen: the top two are the hackathon wins */}
-    <AnimatePresence>{phone && !certId && fabCue && <motion.div key="wins-cue" className="look-cue cam-cue phone-cue is-touch at-fab wins-cue"
-      style={{ left: fabCue.left, right: fabCue.right, bottom: fabCue.bottom, height: fabCue.height }}
-      {...pop(.8)}>
-      <span className="cue-cam">{CUES.achievements.icon}</span>
-      <span className="cue-text"><b>Top 2 are hackathon wins</b><small>Start there, or tap any one</small></span>
-    </motion.div>}</AnimatePresence>
     <AnimatePresence>{shown && (phone
       // phone: the framed certificate on the wall up top (the room stays in view), its details below
       ? <motion.div key={shown.id} className="cert-sheet" onClick={(e) => { if (e.target === e.currentTarget) onBack() }}
@@ -2331,7 +1638,7 @@ function AchievementsView({ certId, getRect, onNext, onPrev, onBack, awards: ACH
           {/* a soft blur over the room below the certificate (the frame itself stays sharp) */}
           <i className="cert-scrim-phone" aria-hidden="true" style={{ top: rect.frameBottom + 4 }}/>
           {/* fixed in place, equal gaps above and below; the text sizes itself to fit */}
-          <article className="cert-box fixed" style={{ top: rect.frameBottom + 16, bottom: viewH() - (phoneBtnTop ?? btnTop ?? viewH() - 130) + 16 }}>
+          <article className="cert-box fixed" style={{ top: rect.frameBottom + 16 }}>
             <CertFit a={shown}/>
           </article>
         </motion.div>
@@ -2342,60 +1649,23 @@ function AchievementsView({ certId, getRect, onNext, onPrev, onBack, awards: ACH
             <CertDetails a={shown}/>
           </motion.article>
         </div>)}</AnimatePresence>
-    {/* beside the bar (laptop) or bottom-left (phone): back to the whole wall, and on to the next certificate */}
-    {/* laptop: like the camera, the cue sits just above the bottom bar */}
-    <AnimatePresence>{!phone && certReady && certWin && !usedArrows && ACHIEVEMENTS.filter((x) => x.kind !== 'recognition').length > 1 && <ArrowCue key="cert-arrows-cue" title="Use the arrows to switch between the hackathon wins" hint="Click ← → or press the arrow keys"/>}</AnimatePresence>
-    {certId && certReady && !phone && <motion.div className={`resume-actions cert-next${dock ? (dock.mode === 'above' ? ' row' : '') : ' stacked'}`} style={nextStyle}
-      initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .3, delay: .3 }}>
-      {/* like the résumé: the dark button on top, the white one level with the bar */}
-      {(() => {
-        // the hackathon wins: next / previous go between the two of them only. A certificate of recognition has
-        // just the way back to the whole wall (pick another there).
-        const cur = ACHIEVEMENTS.find((x) => x.id === certId), win = cur?.kind !== 'recognition'
-        const wins = ACHIEVEMENTS.filter((x) => x.kind !== 'recognition')
-        if (win && wins.length > 1) return <>
-          <span className="cert-arrows lap">
-            <button className="cert-sq dark" aria-label="Previous certificate" title="Previous certificate" onClick={goPrev}>{CERT_ICONS.prev}</button>
-            <button className="cert-sq dark" aria-label="Next certificate" title="Next certificate" onClick={goNext}>{CERT_ICONS.next}</button>
-          </span>
-          <button className="resume-btn" onClick={onBack}>{CERT_ICONS.all} Back to certificates</button>
-        </>
-        return <button className="resume-btn" onClick={onBack}>{CERT_ICONS.all} Back to certificates</button>
-      })()}
-    </motion.div>}
-    {/* phones: no third row: small square arrows beside Nate (the two wins only), and the way back to the wall
-        beside BACK TO ROOM, the same height as it */}
-    {certId && certReady && phone && (() => {
-      const win = ACHIEVEMENTS.find((x) => x.id === certId)?.kind !== 'recognition'
-      const wins = ACHIEVEMENTS.filter((x) => x.kind !== 'recognition').length
-      // the joystick layout has the menu button by Nate too, so less room for the cue
-      const narrow = fabCue ? viewW() - fabCue.right - 14 - 2 * fabCue.height - 16 < 140 : false
-      return <>
-        {win && wins > 1 && fabCue && <motion.div key="cert-arrows" className="cert-arrows" style={{ left: 14, right: fabCue.right, bottom: fabCue.bottom, height: fabCue.height }}
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .3, delay: .3 }}>
-          <button className="cert-sq dark" aria-label="Previous certificate" onClick={onPrev}>{CERT_ICONS.prev}</button>
-          <button className="cert-sq dark" aria-label="Next certificate" onClick={onNext}>{CERT_ICONS.next}</button>
-          {/* a small cue between the arrows and Nate: what they flip through */}
-          <span className={`cert-arrow-cue${narrow ? ' narrow' : ''}`}><b>{narrow ? 'Hack wins' : 'Hackathon wins'}</b><small>Tap arrows to switch</small></span>
-        </motion.div>}
-        {/* wins: a second row, full width (the bottom row has the arrows). Recognitions: the bottom row is empty
-            but for Nate, so it sits there, filling the space up to Nate */}
-        {(win && wins > 1 ? actBox : fabCue) && <motion.button key="cert-back" className="resume-btn cert-back-phone"
-          style={win && wins > 1 ? { left: 14, right: 14, bottom: actBox.bottom, height: actBox.height } : { left: 14, right: fabCue.right, bottom: fabCue.bottom, height: fabCue.height }}
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .3, delay: .3 }} onClick={onBack}>{CERT_ICONS.all} Back to certificates</motion.button>}
-      </>
-    })()}
+    <CloseUpBar>{!certId
+      ? <div className="surf cu-pill is-words"><BarName sub={phone ? 'Swipe · top 2 are hackathon wins' : 'Top 2 are hackathon wins'}>Achievements</BarName></div>
+      : certReady && <>
+        {/* the hackathon wins: next / previous go between the two of them only. A certificate of recognition has
+            just the way back to the whole wall (pick another there). */}
+        <div className={`surf cu-pill${certWin && wins > 1 ? '' : ' is-words'}`}><BarName keep>{certWin ? 'Hackathon wins' : 'Recognition'}</BarName>
+          {certWin && wins > 1 && <><button className="cu-ic o" onClick={onPrev} aria-label="Previous certificate" title={phone ? undefined : 'Previous certificate (←)'}><Left/></button>
+            <button className="cu-ic k" onClick={onNext} aria-label="Next certificate" title={phone ? undefined : 'Next certificate (→)'}><Right/></button></>}
+        </div>
+        {phone ? <button className="bt pd-back" onClick={onBack} aria-label="Back to all certificates"><Grid size={15}/>All</button>
+          : <button className="bt blk dk-back" onClick={onBack}><Back size={16}/>All certificates</button>}
+      </>}</CloseUpBar>
   </motion.div>
 }
 
-// The speaker: the camera glides to it, its top lights up, and a card lists songs I keep on repeat.
-const art = (id) => `https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02${id}`
 const SONGS = SONG_DATA // content/songs.json (at most 8)
 const SONG_LIST = SONGS
-const PlayIcon = () => <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
-const PauseIcon = () => <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
-const NextIcon = () => <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M5 6.2v11.6a1 1 0 0 0 1.55.83L15 13v4.8a1 1 0 0 0 2 0V6.2a1 1 0 0 0-2 0V11L6.55 5.37A1 1 0 0 0 5 6.2z"/></svg>
-const OutIcon = () => <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
 // a line of text that scrolls continuously (one direction, looping) when it's too long to fit
 // (artist names). Every long name uses the same timing, so they all move together.
 function ScrollText({ text }) {
@@ -2415,10 +1685,11 @@ const Eq = () => <span className="eq" aria-hidden="true"><i/><i/><i/></span>
 
 // The speaker: the camera glides to it and a card lists songs I keep on repeat. Each one plays its
 // 30-second preview right here (api/preview.js); the speaker's top pulses with it and the room dims a little.
-function MusicPanel({ onClose, onMusic, songs: SONGS = SONG_LIST }) {
+function MusicPanel({ onClose, onMusic, songs: SONGS = SONG_LIST, disco, onDisco }) {
+  const bar = useContext(BarCtx)
   const audio = useRef(null), ctx = useRef(null), an = useRef(null), card = useRef(null)
   const [cur, setCur] = useState(0)
-  const [playing, setPlaying] = useState(false)
+  const [playing, setPlaying] = useState(false), [started, setStarted] = useState(false)
   const [loading, setLoading] = useState(false)
   const [noPreview, setNoPreview] = useState({})
   const [prog, setProg] = useState(0)
@@ -2426,7 +1697,7 @@ function MusicPanel({ onClose, onMusic, songs: SONGS = SONG_LIST }) {
   const playAt = (i) => {
     const a = audio.current, song = SONGS[i]; if (!a) return
     if (i === curRef.current && a.src && !a.ended && !noPreview[song.id]) { if (a.paused) a.play().catch(() => {}); else a.pause(); return }
-    setCur(i); setProg(0); setLoading(true)
+    setCur(i); setProg(0); setLoading(true); setStarted(true)
     a.src = `/api/preview?id=${song.id}`
     // the level meter (and the speaker's pulse) reads the audio through Web Audio
     if (!ctx.current) {
@@ -2467,61 +1738,41 @@ function MusicPanel({ onClose, onMusic, songs: SONGS = SONG_LIST }) {
   const song = SONGS[cur], missing = noPreview[song.id]
   const stop = (e) => e.stopPropagation()
   const phone = isTouch()
-  return <motion.div className="phone-overlay music-overlay" onClick={backdropClose(onClose)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .2 }}>
-    <motion.article ref={card} className="music-card" onClick={stop} initial={false} animate={{ y: 0, opacity: 1 }} exit={{ y: 10, opacity: 0, transition: { delay: 0, duration: .18 } }} transition={{ delay: .75, duration: .4, ease: [.2, .8, .2, 1] }}>
-      <header><h3>On my speaker</h3></header>
-      <p className="music-tag">The songs that keep me going.</p>
-      {/* now playing (phones: it sits beside the buttons at the bottom instead) */}
-      {!phone && <div className={`np${playing ? ' is-playing' : ''}`}>
-        <img src={song.art} alt="" width="64" height="64"/>
-        <div className="np-text">
-          <small>{missing ? 'No preview for this one' : loading ? 'Loading…' : playing ? 'Now playing' : isTouch() ? 'Tap play to listen' : 'Click play to listen'}</small>
-          <b>{song.title}</b><span>{song.by}</span>
-          <div className="np-bar"><i style={{ width: `${prog * 100}%` }}/></div>
-        </div>
-        {missing
-          ? <a className="np-btn" href={`https://open.spotify.com/track/${song.id}`} target="_blank" rel="noreferrer" aria-label="Open in Spotify"><OutIcon/></a>
-          : <button className="np-btn primary" onClick={() => playAt(cur)} aria-label={playing ? 'Pause' : 'Play'}>{playing ? <PauseIcon/> : <PlayIcon/>}</button>}
-        <button className="np-btn" onClick={next} aria-label="Next song"><NextIcon/></button>
-      </div>}
-      <ol className="music-list">{SONGS.map((s, i) => <li key={s.id}>
-        <div className={`music-row${i === cur ? ' on' : ''}`} role="button" tabIndex={0} onClick={() => playAt(i)} onKeyDown={(e) => { if (e.key === 'Enter') playAt(i) }} aria-label={`Play ${s.title}`}>
+  // laptop: the list folds away and leaves just the player
+  const [folded, setFolded] = useState(false), [inRef, inner] = useSize()
+  // the songs, with what's playing, the controls and the way back along the foot of the same card
+  const box = <article ref={card} className={`surf mc${phone ? ' is-touch' : folded ? ' is-folded' : ''}`} onClick={stop}>
+    <div className="mc-fold" inert={folded} style={phone || !inner.h ? undefined : { height: folded ? 0 : inner.h }}><div className="mc-in" ref={inRef}>
+      <header className="mc-head"><h3>On my speaker</h3>{onDisco && <button className={`bt mc-disco${disco ? ' on' : ''}`} onClick={onDisco} aria-pressed={disco} title={disco ? 'Turn off the disco lights' : 'Turn on the disco lights'}><Globe size={15}/>Disco</button>}</header>
+      <ol className="mc-list">{SONGS.map((s, i) => <li key={s.id}>
+        <div className={`music-row${i === cur ? ' on' : ''}${i === cur && playing ? ' is-playing' : ''}`} role="button" tabIndex={0} onClick={() => playAt(i)} onKeyDown={(e) => { if (e.key === 'Enter') playAt(i) }} aria-label={`Play ${s.title}`}>
           <span className="music-n">{i === cur && playing ? <Eq/> : i + 1}</span>
-          <img src={s.art} alt={`${s.title} cover art`} loading="lazy" width="48" height="48"/>
+          <img src={s.art} alt="" loading="lazy" width="42" height="42"/>
           <span className="music-text"><b>{s.title}</b><ScrollText text={s.by}/></span>
-          <a className="music-go" href={s.href || `https://open.spotify.com/track/${s.id}`} target="_blank" rel="noreferrer" onClick={stop}>Spotify <OutIcon/></a>
+          <a className="music-go" href={s.href || `https://open.spotify.com/track/${s.id}`} target="_blank" rel="noreferrer" onClick={stop}>Spotify <Out size={12}/></a>
         </div>
       </li>)}</ol>
-    </motion.article>
-    {phone && <motion.div className={`np-dock${playing ? ' is-playing' : ''}`} onClick={stop} initial={false} animate={{ y: 0, opacity: 1 }} exit={{ y: 8, opacity: 0, transition: { delay: 0, duration: .18 } }} transition={{ delay: .85, duration: .35 }}>
-      <img src={song.art} alt="" width="38" height="38"/>
-      <div className="np-dock-text">
-        <small>{missing ? 'No preview' : loading ? 'Loading…' : playing ? 'Now playing' : 'Tap play'}</small>
-        <b>{song.title}</b>
-      </div>
+    </div></div>
+    <div className="mc-foot">
+      {!phone && <img className="mc-art" src={song.art} alt="" width="44" height="44"/>}
+      <span className="mc-now"><b>{started ? song.title : 'Song picks'}</b><small>{missing ? 'No preview for this one' : loading ? 'Loading…' : started ? song.by : phone ? 'Tap play' : 'Click play'}</small></span>
       {missing
-        ? <a className="np-btn" href={`https://open.spotify.com/track/${song.id}`} target="_blank" rel="noreferrer" aria-label="Open in Spotify"><OutIcon/></a>
-        : <button className="np-btn primary" onClick={() => playAt(cur)} aria-label={playing ? 'Pause' : 'Play'}>{playing ? <PauseIcon/> : <PlayIcon/>}</button>}
-      <button className="np-btn" onClick={next} aria-label="Next song"><NextIcon/></button>
-      <i className="np-dock-bar" style={{ width: `${prog * 100}%` }}/>
-    </motion.div>}
-  </motion.div>
-}
-
-// Files (résumé) and the speaker (song picks): a plain card over the room.
-function SpotCard({ app, onClose }) {
-  const a = apps.find((x) => x.id === app)
-  return <motion.div className="phone-overlay spot-overlay" onClick={backdropClose(onClose)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .2 }}>
-    <motion.article className="spot-card" onClick={(e) => e.stopPropagation()} initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 10, opacity: 0 }} transition={{ duration: .3, ease: [.2, .8, .2, 1] }}>
-      <span className="section-eyebrow">{a.label}</span><h3>{a.title}</h3>{a.body}
-    </motion.article>
+        ? <a className="cu-ic o" href={`https://open.spotify.com/track/${song.id}`} target="_blank" rel="noreferrer" aria-label="Open in Spotify"><Out size={16}/></a>
+        : <button className="cu-ic k mc-play" onClick={() => playAt(cur)} aria-label={playing ? 'Pause' : 'Play'}>{started && <svg className="mc-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22.5" style={{ strokeDashoffset: 141.4 * (1 - prog) }}/></svg>}{playing ? <Pause size={18}/> : <Play size={18}/>}</button>}
+      <button className="cu-ic" onClick={next} aria-label="Next song"><Next/></button>
+      {!phone && onDisco && <button className={`cu-ic mc-disco2${disco ? ' on' : ''}`} inert={!folded} onClick={onDisco} aria-pressed={disco} aria-label="Disco lights" title={disco ? 'Turn off the disco lights' : 'Turn on the disco lights'}><Globe size={20}/></button>}
+      {!phone && <button className="cu-ic mc-flip" onClick={() => setFolded((f) => !f)} aria-expanded={!folded} aria-label={folded ? 'Show song list' : 'Hide song list'} title={folded ? 'Show song list' : 'Hide song list'}><Chevron size={22}/></button>}
+      {bar && (phone ? <><button className="bt pd-back" onClick={bar.onBack}>Back</button>{bar.onMenu && <button className="bt pd-menu" onClick={bar.onMenu} aria-label="Open menu"><Burger className="h"/></button>}</>
+        : <button className="bt blk dk-back" onClick={bar.onBack} title="Back to the room"><Back size={16}/>Back</button>)}
+    </div>
+  </article>
+  return <motion.div className="phone-overlay music-overlay" onClick={backdropClose(onClose)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .2 }}>
+    {phone || !bar ? box : bar.slot && createPortal(<div className={`mc-at${folded ? ' is-folded' : ''}`}>{box}</div>, bar.slot)}
   </motion.div>
 }
 
 // The files: a box file comes off the shelf and opens; my résumé lies on top of the papers inside.
-const DownloadIcon = () => <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
 const CodeIcon = () => <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>
-const OpenIcon = () => <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
 function ResumeView({ onClose, getRect, setInsets }) {
   const [rect, setRect] = useState(null)
   const [doc, setDoc] = useState(null)
@@ -2531,20 +1782,15 @@ function ResumeView({ onClose, getRect, setInsets }) {
     let raf = 0
     const tick = () => {
       const r = getRect(); setRect((p) => (!r ? null : p && Math.abs(p.left - r.left) + Math.abs(p.top - r.top) + Math.abs(p.width - r.width) + Math.abs(p.height - r.height) < 1 ? p : r))
-      // laptop: the buttons stack beside the bottom bar, or sit in a row above its right end when the
-      // window is too narrow for that; phone: stacked bottom-left (CSS)
-      // measure the bar row itself, not the whole dock: the appearance / instructions panels open above
-      // the bar and should cover the résumé, not move it (as in the book and the other close-ups)
-      const bar = !document.querySelector('.touch-fabs') && (document.querySelector('.hud-dock .bottom-bar') || document.querySelector('.hud-dock'))
-      const d = bar && bar.getBoundingClientRect()
-      const next = !d ? null : viewW() - d.right >= 300 ? { mode: 'beside', right: d.right, mid: d.top + d.height / 2, top: d.top } : { mode: 'above', right: d.right, mid: d.top + d.height / 2, top: d.top }
-      setDock((p) => (!next ? null : p && p.mode === next.mode && Math.abs(p.right - next.right) + Math.abs(p.top - next.top) + Math.abs(p.mid - next.mid) < 1 ? p : next))
+      // laptop: keep the sheet clear of the bar (two rows of it when the window is narrow)
+      const b = parseFloat(document.querySelector('.dk')?.style.getPropertyValue('--bar')) || 0
+      setBarH((p) => (p === b ? p : b))
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   }, [getRect])
-  const [dock, setDock] = useState(null)
+  const [barH, setBarH] = useState(0)
   // pinch to zoom (and drag to pan when zoomed) on the sheet; double-tap resets
   const zoomEl = useRef(null), sheetEl = useRef(null), z = useRef({ s: 1, x: 0, y: 0 }), pts = useRef(new Map()), g = useRef(null), moved = useRef(false), lastTap = useRef(0)
   const applyZoom = () => {
@@ -2569,7 +1815,7 @@ function ResumeView({ onClose, getRect, setInsets }) {
       if (p.length >= 2 && s0.d) {
         const d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), mid = { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2 }
         const ns = Math.min(4, Math.max(1, s0.s * d / s0.d)), cx = (s0.mid.x - s0.x) / s0.s, cy = (s0.mid.y - s0.y) / s0.s
-        c.s = ns; c.x = mid.x - cx * ns; c.y = mid.y - cy * ns; moved.current = true; applyZoom(); setPinched(true)
+        c.s = ns; c.x = mid.x - cx * ns; c.y = mid.y - cy * ns; moved.current = true; applyZoom()
       } else if (p.length === 1 && c.s > 1) {
         const dx = p[0].x - s0.px, dy = p[0].y - s0.py
         if (Math.abs(dx) + Math.abs(dy) > 4) moved.current = true
@@ -2588,11 +1834,9 @@ function ResumeView({ onClose, getRect, setInsets }) {
     onClickCapture: (e) => { if (moved.current) { e.preventDefault(); e.stopPropagation() } }, // a drag isn't a tap on a link
   }
   const touch = isTouch()
-  const [pinched, setPinched] = useState(false) // the pinch cue goes once they've pinched
-  // keep the sheet clear of the bar (and of the buttons when they sit above it)
   useEffect(() => {
-    setInsets(dock ? { bottom: viewH() - dock.top + (dock.mode === 'above' ? 44 + 22 : 14), full: dock.mode === 'above' } : {})
-  }, [dock, setInsets])
+    setInsets(barH ? { bottom: barH + 14, full: viewW() < 900 } : {})
+  }, [barH, setInsets])
   useEffect(() => () => setInsets({}), [setInsets])
   const stop = (e) => e.stopPropagation()
   return <motion.div className="phone-overlay resume-overlay" onClick={backdropClose(onClose)} exit={{ opacity: 0 }} transition={{ duration: .2 }}>
@@ -2605,18 +1849,12 @@ function ResumeView({ onClose, getRect, setInsets }) {
             style={{ left: `${l.left}%`, top: `${l.top}%`, width: `${l.width}%`, height: `${l.height}%` }}/>)}
         </div> : <div className="resume-wait">{failed ? <><b>Couldn’t load the résumé</b><span>Use the download button instead.</span></> : <><i className="resume-spin"/><span>Fetching the latest résumé…</span></>}</div>}
       </motion.div>
-      <motion.div className={`resume-actions${dock ? (dock.mode === 'above' ? ' row' : '') : ' stacked'}`} onClick={stop}
-        style={!dock ? undefined : dock.mode === 'beside' ? { left: dock.right + 8, bottom: viewH() - dock.mid - 22 } : { right: viewW() - dock.right, bottom: viewH() - dock.top + 8 }}
-        initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .15, duration: .35 }}>
-        <a className="resume-btn primary" href={RESUME_DOWNLOAD} download={RESUME_NAME}><DownloadIcon/>Download résumé</a>
-        {/* phones: Google Drive's viewer, since some (Android) have no built-in PDF viewer and would just download it */}
-        <a className="resume-btn" href={touch ? RESUME_VIEW : RESUME_URL} target="_blank" rel="noreferrer"><OpenIcon/>Open in new tab</a>
-      </motion.div>
-      <AnimatePresence>{touch && !pinched && <motion.div key="pinch" className="look-cue cam-cue is-touch resume-cue" {...pop(.3)}>
-        <span className="cue-cam"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.9-4.9M10.5 8v5M8 10.5h5"/></svg></span>
-        <span className="cue-text"><b>Pinch to zoom or open it in a new tab</b><small>If the text is too small to read</small></span>
-      </motion.div>}</AnimatePresence>
     </>}
+    {/* phones: Google Drive's viewer, since some (Android) have no built-in PDF viewer and would just download it */}
+    <CloseUpBar><div className="surf cu-pill" onClick={stop}><BarName sub={touch ? 'Pinch to zoom' : null}>Résumé</BarName>
+      <a className={`cu-ic${touch ? '' : ' o'}`} href={RESUME_DOWNLOAD} download={RESUME_NAME} aria-label="Download résumé" title="Download résumé"><Download/></a>
+      <a className="bt cu-tab" href={touch ? RESUME_VIEW : RESUME_URL} target="_blank" rel="noreferrer" title="Open in a new tab">New tab</a>
+    </div></CloseUpBar>
   </motion.div>
 }
 
@@ -2640,8 +1878,7 @@ function CameraView({ onClose, getRect, photos: PHOTOS = PHOTO_SRCS, info: PHOTO
     return () => cancelAnimationFrame(raf)
   }, [getRect])
   const n = PHOTOS.length
-  const [hint, setHint] = useState(true)
-  const step = (d) => { setHint(false); n && setI((v) => (v + d + n) % n) }
+  const step = (d) => { n && setI((v) => (v + d + n) % n) }
   useEffect(() => {
     const key = (e) => { if (natesKeys(e)) return; if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); step(-1) } if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); step(1) } }
     window.addEventListener('keydown', key, true); return () => window.removeEventListener('keydown', key, true)
@@ -2662,17 +1899,16 @@ function CameraView({ onClose, getRect, photos: PHOTOS = PHOTO_SRCS, info: PHOTO
           : <div className="cam-empty"><b>No photos yet</b><span>more coming soon</span></div>}
         <span className="cam-hud">{n ? `${i + 1} / ${n}` : '0 / 0'}</span>
       </motion.div>
-      {/* laptop only: a cue above the bar until the arrows are first used (phones stay as they are) */}
-      <AnimatePresence>{!isTouch() && hint && <ArrowCue key="arrows" title="Use the arrows to browse the photos" hint="Click ← → or press the arrow keys"/>}</AnimatePresence>
-      {rect.rotated ? <>
-        <button className="cam-nav stack-nav up" onClick={(e) => { e.stopPropagation(); step(-1) }} disabled={n < 2} aria-label="Previous photo"><Arrow dir="up" size={22}/></button>
-        <button className="cam-nav stack-nav down" onClick={(e) => { e.stopPropagation(); step(1) }} disabled={n < 2} aria-label="Next photo"><Arrow dir="down" size={22}/></button>
-        <div className="rotate-hint"><RotateIcon/>Rotate your phone for a bigger view</div>
-      </> : <>
-        <button className="cam-nav side" style={{ left: Math.max(12, rect.bodyLeft - 68 - 48), top: rect.top + rect.height / 2 - 34 }} onClick={(e) => { e.stopPropagation(); step(-1) }} disabled={n < 2} aria-label="Previous photo"><Arrow dir="left" size={26}/></button>
-        <button className="cam-nav side" style={{ left: Math.min(viewW() - 68 - 12, rect.bodyRight + 48), top: rect.top + rect.height / 2 - 34 }} onClick={(e) => { e.stopPropagation(); step(1) }} disabled={n < 2} aria-label="Next photo"><Arrow dir="right" size={26}/></button>
-      </>}
     </>}
+    {(() => {
+      const nav = <><button className={`cu-ic${isTouch() ? '' : ' o'}`} onClick={() => step(-1)} disabled={n < 2} aria-label="Previous photo" title={isTouch() ? undefined : 'Previous photo (←)'}><Left/></button>
+        {isTouch() && <Count n={n ? i + 1 : 0} of={n}/>}
+        <button className="cu-ic k" onClick={() => step(1)} disabled={n < 2} aria-label="Next photo" title={isTouch() ? undefined : 'Next photo (→)'}><Right/></button></>
+      // phones: the camera fills the screen sideways, so its controls sit in the corners, turned with it
+      return isTouch()
+        ? rect && <><CornerBar><div className="surf cu-pill">{nav}</div></CornerBar><div className="surf turn-cue"><Rotate size={18}/>Rotate for a bigger view</div></>
+        : <CloseUpBar><div className="surf cu-pill" onClick={(e) => e.stopPropagation()}><BarName>Photos</BarName><Count n={n ? i + 1 : 0} of={n}/>{nav}</div></CloseUpBar>
+    })()}
   </motion.div>
 }
 
@@ -2680,7 +1916,7 @@ function CameraView({ onClose, getRect, photos: PHOTOS = PHOTO_SRCS, info: PHOTO
 // sets the speed. Letting go springs the knob back to the middle.
 function Joystick({ onStick }) {
   const base = useRef(null), [knob, setKnob] = useState({ x: 0, y: 0, active: false })
-  const R = 36 // how far the knob travels from the centre (px)
+  const R = 33 // how far the knob travels from the centre (px)
   const move = (e) => {
     const r = base.current.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2
     let dx = e.clientX - cx, dy = e.clientY - cy; const d = Math.hypot(dx, dy)
@@ -2694,10 +1930,9 @@ function Joystick({ onStick }) {
   const end = () => { setKnob({ x: 0, y: 0, active: false }); onStick(0, 0) }
   useEffect(() => () => onStick(0, 0), [onStick])
   return <div className="joystick" aria-label="Movement joystick: drag to walk and turn">
-    <div ref={base} className={`joy-base${knob.active ? ' on' : ''}`}
+    <div ref={base} className={`surf joy-base${knob.active ? ' on' : ''}`}
       onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); move(e) }}
       onPointerMove={(e) => { if (knob.active) move(e) }} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
-      <i className="joy-tri up"/><i className="joy-tri down"/><i className="joy-tri left"/><i className="joy-tri right"/>
       <span className="joy-knob" style={{ transform: `translate(${knob.x}px, ${knob.y}px)`, transition: knob.active ? 'none' : 'transform .25s cubic-bezier(.2,.8,.2,1.2)' }}/>
     </div>
   </div>
@@ -2722,23 +1957,12 @@ export default function App() {
   const [systemApp, setSystemApp] = useState('about')
   const [certId, setCertId] = useState(null) // the certificate open on the achievements wall
   const landOK = systemOpen && ['photos', 'projects'].includes(systemApp) // (the book and the achievements wall are portrait only on phones) // (the achievements wall is portrait only on phones)
-  const [view, setView] = useState('interactive'), [switching, setSwitching] = useState(null)
-  const lockOn = land && view !== 'classic' // the classic page works sideways; in the room, the computer too: same portrait layout, turned back, as the book and the camera
-  useLayoutEffect(() => { setPortraitLock(lockOn); window.dispatchEvent(new Event('portrait-lock')) }, [lockOn, land])
+  // (the computer too: same portrait layout, turned back, as the book and the camera)
+  useLayoutEffect(() => { setPortraitLock(land); window.dispatchEvent(new Event('portrait-lock')) }, [land])
   const sceneRef = useRef(null)
   const updateHotspot = useCallback((v) => setHotspot(v), [])
-  const [deskNear, setDeskNear] = useState(false)
-  const updateDeskNear = useCallback((v) => setDeskNear(v), [])
   const updateSystem = useCallback((open, app) => { if (open && app) setSystemApp(app); setSystemOpen(open) }, [])
   const updateReady = useCallback(() => setSceneReady(true), [])
-  // slow or low-powered devices: if the room still hasn't loaded after 4 minutes, open the classic version
-  // instead (the room keeps loading behind it, so the 3D version is there later)
-  const [slowFallback, setSlowFallback] = useState(false)
-  useEffect(() => {
-    if (sceneReady) return undefined
-    const t = window.setTimeout(() => { setSlowFallback(true); setView('classic'); window.__classicView = true }, 4 * 60 * 1000)
-    return () => window.clearTimeout(t)
-  }, [sceneReady])
   const updateCert = useCallback((id) => setCertId(id), [])
   const [load, setLoad] = useState({ progress: 0, loaded: 0, total: 0 })
   const updateProgress = useCallback((progress, loaded, total) => setLoad((prev) => (progress - prev.progress > .005 || progress >= 1 ? { progress, loaded, total } : prev)), [])
@@ -2762,13 +1986,14 @@ export default function App() {
       }
       say(text, { at: d.at, long: !!d.done })
     }
-    window.addEventListener('paper-toss', on); return () => { window.removeEventListener('paper-toss', on); window.clearTimeout(next) }
+    const quit = () => window.clearTimeout(next) // (put back before the how-to came up: it doesn't)
+    window.addEventListener('paper-toss', on); window.addEventListener('paper-quit', quit)
+    return () => { window.removeEventListener('paper-toss', on); window.removeEventListener('paper-quit', quit); window.clearTimeout(next) }
   }, [])
   const finishLoading = useCallback(() => {
     setLoading(false); setIntroPhase('center')
     window.setTimeout(() => setIntroPhase('corner'), 1500)
     window.setTimeout(() => setNateHello((h) => ({ n: h.n + 1, kind: 'start' })), 2400)
-    window.setTimeout(() => setShowCue(true), 2400 + 4300)
   }, [])
   // after the look-around cue goes, the list of things to explore shows once
   const [showExplore, setShowExplore] = useState(false)
@@ -2776,23 +2001,14 @@ export default function App() {
   // phones: 'joystick' (walk freely) or 'buttons' (the full bar stays open; tap a place to go there), picked
   // at the start of the walkthrough (null until then)
   const [moveMode, setMoveMode] = useState(null)
-  // which version is on screen: the 3D room ('interactive') or the one-page résumé ('classic'); a short
-  // drafting animation covers the swap
-  const requestView = useCallback((v) => { if (v !== view && !switching) setSwitching(v) }, [view, switching])
-  const swapView = useCallback(() => { setView(switching); window.__classicView = switching === 'classic' }, [switching])
-  const requestViewRef = useRef(requestView); requestViewRef.current = requestView
-  const classicGo = useRef(null), nateGoRef = useRef(null)
-  const switchDone = useCallback(() => { setSwitching(null); const go = classicGo.current; classicGo.current = null; if (go) window.setTimeout(go, 200) }, [])
   const touchUI = isTouch(), buttonsMode = touchUI && moveMode === 'buttons'
-  // a close-up's camera move: until it lands, only BACK TO ROOM and Nate are on screen; the rest appears the moment it does
+  // a close-up's camera move: until it lands, only Back and Nate are on screen; the rest appears the moment it does
   const [camLanded, setCamLanded] = useState(false)
   // only the first move into a close-up hides the controls: once it has landed they stay put (page turns,
   // next certificate…) until you go back to the room
   const onCamSettled = useCallback((v) => { if (v) setCamLanded(true) }, [])
   useEffect(() => { if (!systemOpen) setCamLanded(false) }, [systemOpen])
   useEffect(() => { document.body.classList.toggle('cam-moving', systemOpen && !camLanded); return () => document.body.classList.remove('cam-moving') }, [systemOpen, camLanded])
-  // first-time walkthrough, settings step: the panel is shown as it is, but nothing in it can be used yet
-  useEffect(() => { document.body.classList.toggle('tour-settings', tourStep === 'settings'); return () => document.body.classList.remove('tour-settings') }, [tourStep])
   // phones: each control style is taught once per visit. The one picked at the start is taught by the
   // walkthrough; the first switch to the other one later shows just its own steps (never again after that)
   const taught = useRef(new Set())
@@ -2806,22 +2022,29 @@ export default function App() {
   // while that mini how-to runs, the menu is locked just like in the first walkthrough: in buttons mode only
   // the button being taught (Work, then Life) opens, as a preview; in joystick mode the menu waits
   const miniOn = !!(touchUI && mini && mini.mode === moveMode && tourDone)
-  const miniDone = useCallback(() => setMini((x) => (!x ? null : x.mode === 'buttons' && x.step === 'walk' ? { ...x, step: 'swap' } : null)), [])
-  // a short breath between the two buttons steps
-  useEffect(() => { if (mini?.step !== 'swap') return undefined; const t = window.setTimeout(() => setMini((x) => (x?.step === 'swap' ? { ...x, step: 'play' } : x)), 350); return () => window.clearTimeout(t) }, [mini])
+  const miniDone = useCallback(() => setMini((x) => (x?.mode === 'buttons' && x.step === 'walk' ? { ...x, step: 'play' } : null)), [])
+  // Nate's first question: Show me around, or Skip (phones still pick how to move; then he says where help is)
+  const [skipped, setSkipped] = useState(false), [stuck, setStuck] = useState(false)
+  const endSkip = useCallback((mode) => {
+    setShowCue(false); setTourStep('done')
+    window.setTimeout(() => { setStuck(true); setNateHello((h) => ({ n: h.n + 1, kind: 'skip', text: mode === 'joystick' ? 'No problem. If you get stuck, open the menu and tap Instructions.' : mode === 'buttons' ? 'No problem. If you get stuck, tap Help.' : 'No problem. If you get stuck, open Instructions.' })) }, 350)
+    window.setTimeout(() => setStuck(false), 6400)
+  }, [])
+  const answerTour = useCallback((yes) => {
+    if (yes) { window.setTimeout(() => setShowCue(true), 150); return }
+    if (touchUI) { setSkipped(true); window.setTimeout(() => setShowCue(true), 150) } else endSkip(null)
+  }, [touchUI, endSkip])
+  const pickMode = useCallback((m) => { changeMode(m); if (skipped) endSkip(m) }, [changeMode, skipped, endSkip])
+  useEffect(() => { const on = (e) => { if (e.detail) setStuck(false) }; window.addEventListener('bar-panel', on); return () => window.removeEventListener('bar-panel', on) }, [])
+  // one step leads to the next; the card stays up and changes shape around each
+  // (joystick and laptop: walk → look → settings → the bar; phones in buttons mode: Work → Life → Settings → look around)
   const dismissCue = useCallback(() => {
-    if (tourStep === 'walk' || tourStep === 'play') { const next = tourStep === 'walk' && buttonsMode ? 'play' : tourStep === 'play' ? 'settings' : 'look'; setShowCue(false); window.setTimeout(() => { setTourStep(next); setShowCue(true) }, 350); return }
-    if (tourStep === 'look' && !buttonsMode) { setShowCue(false); window.setTimeout(() => { setTourStep('settings'); setShowCue(true) }, 350); return }
-    // phones in buttons mode: Work → Life → Settings → look around → things to explore
-    if (tourStep === 'settings' && buttonsMode) { setShowCue(false); window.setTimeout(() => { setTourStep('look'); setShowCue(true) }, 350); return }
-    if (tourStep === 'settings') { setShowCue(false); window.setTimeout(() => { setTourStep('demo'); setShowCue(true) }, 350); return }
-    setShowCue(false); window.setTimeout(() => setShowExplore(true), 350)
-  }, [tourStep, buttonsMode, touchUI, moveMode])
-  // where the walkthrough starts; the laptop demo glides back here
-  const startPose = useRef(null)
-  useEffect(() => { if (tourStep === 'walk' && showCue && introPhase === 'corner' && !startPose.current) startPose.current = sceneRef.current?.getPose?.() || null }, [tourStep, showCue, introPhase])
+    const order = buttonsMode ? ['walk', 'play', 'settings', 'look'] : ['walk', 'look', 'settings', 'demo']
+    const next = order[order.indexOf(tourStep) + 1]
+    if (next) setTourStep(next); else setShowExplore(true)
+  }, [tourStep, buttonsMode])
   // Start exploring: the bar stays greyed from now until Nate's "Need me?" hello has gone (with a backstop, in case it never shows)
-  const dismissExplore = useCallback(() => { setHelloLock(true); window.setTimeout(() => setHelloLock(false), 12000); setShowExplore(false); setTourStep('done'); window.setTimeout(() => setNateHello((h) => ({ n: h.n + 1, kind: 'end' })), 700) }, [])
+  const dismissExplore = useCallback(() => { setHelloLock(true); window.setTimeout(() => setHelloLock(false), 12000); setShowExplore(false); setShowCue(false); setTourStep('done'); window.setTimeout(() => setNateHello((h) => ({ n: h.n + 1, kind: 'end' })), 700) }, [])
   useEffect(() => {
     if (!import.meta.env.DEV) return
     window.__nateHello = (kind = 'end') => setNateHello((h) => ({ n: h.n + 1, kind }))
@@ -2852,14 +2075,14 @@ export default function App() {
   const [nateMsgs, setNateMsgs] = useState([]), [nateBusy, setNateBusy] = useState(false), [tourOn, setTourOn] = useState(false)
   // the first close-up someone opens: Nate says, once, that he can be asked about it from in here too
   useEffect(() => {
-    if (!systemOpen || !camLanded || tourStep !== 'done' || tourOn || view === 'classic') return undefined
+    if (!systemOpen || !camLanded || tourStep !== 'done' || tourOn) return undefined
     try { if (localStorage.getItem('nate-closeup-tip')) return undefined } catch { /* private mode: just show it */ }
     const t = window.setTimeout(() => {
       try { localStorage.setItem('nate-closeup-tip', '1') } catch { /* fine */ }
       setNateHello((h) => ({ n: h.n + 1, kind: 'say', text: touchUI ? 'Press and hold anywhere to ask me about this.' : 'Press N anytime to ask me about this.', ms: touchUI ? 3600 : 3000 }))
     }, 1400)
     return () => window.clearTimeout(t)
-  }, [systemOpen, camLanded, tourStep, tourOn, view, touchUI])
+  }, [systemOpen, camLanded, tourStep, tourOn, touchUI])
   const nateNow = useRef({}); nateNow.current = { msgs: nateMsgs, systemOpen, systemApp, buttonsMode, closeSystem }
   const screenNow = useCallback(() => describeScreen({ scene: sceneRef.current, systemOpen: nateNow.current.systemOpen, systemApp: nateNow.current.systemApp, touch: touchUI, buttonsMode: nateNow.current.buttonsMode }), [touchUI])
   // walk to a place and open it (leaving any close-up first)
@@ -2876,8 +2099,6 @@ export default function App() {
   }, [])
   const nateGo = useCallback((place, inside) => {
     window.dispatchEvent(new CustomEvent('nate-close'))
-    // asked from the classic page: switch back to the room first, then walk there
-    if (window.__classicView) { classicGo.current = () => nateGoRef.current?.(place, inside); requestViewRef.current?.('interactive'); return }
     const sc = sceneRef.current, { systemOpen: open, systemApp: app } = nateNow.current; if (!sc) return
     if (open && app === place) { nateInside(inside); return }
     if (open) sc.switchTo(place); else sc.goTo(place)
@@ -2920,7 +2141,6 @@ export default function App() {
       say(msg, { error: true }); return { reply: msg, error: true }
     } finally { setNateBusy(false) }
   }, [nateGo, screenNow, startTour, touchUI])
-  nateGoRef.current = nateGo
   const nateCtx = { messages: nateMsgs, busy: nateBusy, send: nateSend, go: nateGo }
   // where a place in the room is on screen right now (null when it's out of view): for Nate to point at
   const nateSpot = useCallback((place) => sceneRef.current?.inView?.().find((x) => x.id === place) || null, [])
@@ -2945,10 +2165,18 @@ export default function App() {
   // dragging the time slider lights the room directly, without re-rendering the whole app each move
   useEffect(() => { const on = (e) => sceneRef.current?.setTimeOfDay(e.detail); window.addEventListener('time-live', on); return () => window.removeEventListener('time-live', on) }, [])
   useEffect(() => { const timer = window.setInterval(() => setClockHour(systemHour()), 60000); return () => window.clearInterval(timer) }, [])
-  return <NateCtx.Provider value={nateCtx}><main className="app-shell"><OfficeScene sceneRef={sceneRef} onHotspot={updateHotspot} onDeskNear={updateDeskNear} onSystem={updateSystem} onReady={updateReady} onProgress={updateProgress} onCert={updateCert} onSettled={onCamSettled}/>
+  // the bar: a close-up puts its own controls into it (slot), and gets its way back and its menu from it
+  const [slot, setSlot] = useState(null), [openMenu, setMenu] = useState(null)
+  const bar = { slot, onBack: closeSystem, onMenu: touchUI && !buttonsMode && systemOpen ? openMenu : null }
+  // phones: these fill the screen, so once the camera lands their controls sit on them instead of in the bar
+  const corner = touchUI && systemOpen && camLanded && ['photos', 'projects', 'music'].includes(systemApp)
+  const Dock = touchUI ? PhoneDock : LaptopDock
+  const cardStep = introPhase !== 'corner' || systemOpen ? null : showExplore ? 'explore' : showCue && (!touchUI || moveMode) && !tourDone ? tourStep : null
+  const touring = !tourDone && !showExplore
+  return <NateCtx.Provider value={nateCtx}><BarCtx.Provider value={bar}><main className="app-shell"><OfficeScene sceneRef={sceneRef} onHotspot={updateHotspot} onSystem={updateSystem} onReady={updateReady} onProgress={updateProgress} onCert={updateCert} onSettled={onCamSettled}/>
     <div className="ambient-vignette"/>
     <AnimatePresence>{loading && <Loader progress={load.progress} loaded={load.loaded} total={load.total} ready={sceneReady} onEnter={finishLoading}/>}</AnimatePresence>
-    <AnimatePresence>{land && !landOK && view !== 'classic' && <RotateBack key="rotate-back"/>}</AnimatePresence>
+    <AnimatePresence>{land && !landOK && <RotateBack key="rotate-back"/>}</AnimatePresence>
     <AnimatePresence>{systemOpen && (systemApp === 'contact'
       ? <PhoneScreen key="phone" onClose={closeSystem} getRect={getPhoneRect}/>
       : systemApp === 'about'
@@ -2958,45 +2186,33 @@ export default function App() {
       : systemApp === 'projects'
       ? <ComputerView key="system" onClose={closeSystem} getRect={getComputerRect}/>
       : systemApp === 'music'
-      ? <MusicPanel key="music" onClose={closeSystem} onMusic={setMusic}/>
+      ? <MusicPanel key="music" onClose={closeSystem} onMusic={setMusic} disco={disco} onDisco={() => setDisco((d) => !d)}/>
       : systemApp === 'achievements'
       ? <AchievementsView key="achievements" certId={certId} getRect={getCertRect} onNext={() => sceneRef.current?.nextCert(1)} onPrev={() => sceneRef.current?.nextCert(-1)} onBack={() => sceneRef.current?.backToWall()}/>
-      : systemApp === 'resume'
-      ? <ResumeView key="resume" onClose={closeSystem} getRect={getResumeRect} setInsets={setResumeInsets}/>
-      : <SpotCard key={systemApp} app={systemApp} onClose={closeSystem}/>)}</AnimatePresence>
-    {!loading && <div className={`office-hud${systemOpen ? ' is-interacting' : ''}${buttonsMode ? ' is-buttons' : ''}${(tourStep === 'demo' || (tourStep === 'settings' && !buttonsMode)) && !showExplore ? ' is-demo' : ''}`}>
+      : <ResumeView key="resume" onClose={closeSystem} getRect={getResumeRect} setInsets={setResumeInsets}/>)}</AnimatePresence>
+    {!loading && <div className={`hud${systemOpen ? ' is-interacting' : ''}`}>
       {introPhase !== 'hidden' && !systemOpen && <NameTag phase={introPhase}/>}
-      {introPhase === 'corner' && <>
-        {/* laptop: the AI assistant button sits at the far right, level with the bar (phones: beside the menu button) */}
-        <BottomBar hour={hour} auto={manualHour === null} onHour={setManualHour} onAuto={() => { setManualHour(null); setClockHour(systemHour()) }} hotspot={hotspot}
+      {introPhase === 'corner' && (!touchUI || moveMode) && <>
+        <Dock key={touchUI ? 'phone' : 'laptop'} hour={hour} auto={manualHour === null} onHour={setManualHour} onAuto={() => { setManualHour(null); setClockHour(systemHour()) }} hotspot={hotspot}
           onGo={(id) => { window.dispatchEvent(new CustomEvent('spot-go')); if (systemOpen) sceneRef.current?.switchTo(id); else sceneRef.current?.goTo(id) }} onOpen={() => sceneRef.current?.openSpot()}
           interacting={systemOpen} onBack={closeSystem} locked={tourStep !== 'done' || miniOn || helloLock}
           spotsLocked={(tourStep !== 'done' && !(tourStep === 'demo' && !showExplore)) || miniOn || helloLock}
-          workLocked={(tourStep !== 'done' && !(tourStep === 'demo' && !showExplore) && !(buttonsMode && tourStep === 'walk')) || (miniOn && !(buttonsMode && mini.step === 'walk')) || helloLock}
+          workLocked={(tourStep !== 'done' && !(buttonsMode && tourStep === 'walk')) || (miniOn && !(buttonsMode && mini.step === 'walk')) || helloLock}
           playLocked={(tourStep !== 'done' && !(buttonsMode && tourStep === 'play')) || (miniOn && !(buttonsMode && mini.step === 'play')) || helloLock}
-          teach={buttonsMode && showCue ? (tourStep === 'walk' ? 'work' : tourStep === 'play' ? 'play' : tourStep === 'settings' ? 'settings' : null)
-            : miniOn && buttonsMode ? (mini.step === 'walk' ? 'work' : mini.step === 'play' ? 'play' : null) : null}
-          buttonsMode={buttonsMode} moveMode={moveMode} onMoveMode={changeMode} onView={requestView}
-          showDisco={systemOpen && systemApp === 'music'} disco={disco} onDisco={() => setDisco((d) => !d)}/>
+          teach={buttonsMode && showCue && touring ? { walk: 'work', play: 'life', settings: 'set' }[tourStep] || null : miniOn && buttonsMode ? { walk: 'work', play: 'life' }[mini.step] || null : null}
+          preview={showCue && tourStep === 'demo' && !showExplore} hidden={showExplore && !systemOpen} hint={stuck} touring={touring && tourStep !== 'demo'}
+          buttonsMode={buttonsMode} moveMode={moveMode} onMoveMode={changeMode}
+          ownBack={(systemOpen && !touchUI && systemApp === 'music') || !!certId} corner={corner} setSlot={setSlot} setMenu={setMenu}/>
         {touchUI && moveMode === 'joystick' && !systemOpen && <Joystick onStick={setStick}/>}
       </>}
-      <AnimatePresence>{showCue && introPhase === 'corner' && !systemOpen && (touchUI && !moveMode && tourStep === 'walk'
-        ? <ModeChoice key="mode" onPick={changeMode}/>
-        : tourStep === 'demo' ? <BarDemo key="demo" sceneRef={sceneRef} startPose={startPose.current} onDone={dismissCue}/>
-        : tourStep === 'settings' && !buttonsMode ? <SettingsDemo key="settings" moveMode={moveMode} n={3} onDone={dismissCue}/>
-        : <TourCue key={tourStep + (moveMode || '')} step={tourStep} onDone={dismissCue} moveMode={moveMode}/>)}</AnimatePresence>
-      <AnimatePresence>{touchUI && mini && mini.step !== 'swap' && mini.mode === moveMode && tourDone && introPhase === 'corner' && !systemOpen && <TourCue key={'mini-' + mini.mode + mini.step} step={mini.step} onDone={miniDone} moveMode={mini.mode} mini/>}</AnimatePresence>
+      {touchUI && <ModeChoice show={showCue && !moveMode && tourStep === 'walk' && introPhase === 'corner' && !systemOpen} onPick={pickMode}/>}
+      <WalkCard step={cardStep || (miniOn && introPhase === 'corner' && !systemOpen ? mini.step : null)} onDone={miniOn ? miniDone : dismissCue} onStart={dismissExplore} moveMode={moveMode} mini={miniOn}/>
       {tourOn && <NateTour mode={touchUI ? (buttonsMode ? 'buttons' : 'joystick') : 'laptop'} getSpot={getTourSpot} onEnd={() => setTourOn(false)}/>}
-      <AnimatePresence>{showExplore && introPhase === 'corner' && !systemOpen && <ExploreCue key="explore" onDismiss={dismissExplore} total={5}/>}</AnimatePresence>
-      <AnimatePresence>{!showCue && !showExplore && !mini && tourStep === 'done' && introPhase === 'corner' && !systemOpen && (deskNear && !buttonsMode && (!hotspot || hotspot === 'projects' || hotspot === 'achievements')
-        ? <DeskCue key="desk" hotspot={hotspot}/>
-        : hotspot && <SpotCue key={hotspot} id={hotspot}/>)}</AnimatePresence>
+      <AnimatePresence mode="wait">{!showCue && !showExplore && !mini && tourStep === 'done' && introPhase === 'corner' && !systemOpen && hotspot && <SpotCue key={hotspot} id={hotspot}/>}</AnimatePresence>
     </div>}
-    {view === 'classic' && <ClassicSite contacts={CONTACTS} onView={requestView} slowNotice={slowFallback}/>}
-    {view !== 'classic' && !loading && <TossScore/>}
-    <NateBuddy locked={loading || (view !== 'classic' && (tourStep !== 'done' || introPhase !== 'corner'))} onAsk={nateSend} room={view !== 'classic' && !systemOpen} spotAt={nateSpot} hello={nateHello} closeUp={view !== 'classic' && systemOpen ? systemApp : null} onHelloLock={setHelloLock}/>
-    <AnimatePresence>{switching && <SwitchLoader key="switch" to={switching} onCover={swapView} onDone={switchDone}/>}</AnimatePresence>
-  </main></NateCtx.Provider>
+    {!loading && <TossBar/>}
+    <NateBuddy locked={loading || tourStep !== 'done' || introPhase !== 'corner'} onAsk={nateSend} room={!systemOpen} spotAt={nateSpot} hello={nateHello} closeUp={systemOpen ? systemApp : null} onHelloLock={setHelloLock} onTour={answerTour}/>
+  </main></BarCtx.Provider></NateCtx.Provider>
 }
 
 // for the admin app's live preview (the same views, shown with the draft content)

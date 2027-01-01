@@ -15,10 +15,7 @@
     "imageAlt": "Oracle Certified Foundations Associate certificate",
     "pdf": "/certs/oci-ai-foundations.pdf",
     "link": "https://catalog-education.oracle.com/ords/certview/sharebadge?id=7824262FBF3F3E095BB71DF852E083CA468D553B477E117F84ECCD06AE90EE76",
-    "classicTitle": "OCI 2023 AI Certified Foundations Associate",
-    "classicWhen": "Jul 2024",
-    "classicLead": "Machine learning, transformers, retrieval‑augmented generation and large language models on Oracle Cloud.",
-    "short": "Oracle Cloud Infrastructure 2023 AI Foundations",
-    "classicViewTitle": "Oracle certificate"
+    "summary": "Machine learning, transformers, retrieval‑augmented generation and large language models on Oracle Cloud.",
+    "short": "Oracle Cloud Infrastructure 2023 AI Foundations"
   }
 ]
