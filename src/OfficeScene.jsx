@@ -2098,6 +2098,26 @@ function createScene(canvas, handlers) {
       }
       return out.sort((a,b)=>a.dist-b.dist)
     },
+    // what Nate circles: where a place's object is on screen right now, and how big (null: behind you, or not there).
+    // `on`: far enough into view to be worth circling; `off`: you've turned away from it; `out`: above or below the view
+    spotBox(id){
+      const h=hotspots.find((x)=>x.id===id); if(!h||!h.pos)return null
+      const W=canvas.clientWidth, H=canvas.clientHeight
+      if(!h.corners){ // its shape, measured once (these things stay where they are): a few hundred points off its surface
+        const pts=[], meshes=[], bb=new THREE.Box3()
+        if(h.obj){ h.obj.updateWorldMatrix(true,true); h.obj.traverse((m)=>{ if(m.isMesh&&m.visible&&m.geometry?.attributes?.position)meshes.push(m) }) }
+        const all=meshes.reduce((n,m)=>n+m.geometry.attributes.position.count,0), every=Math.max(1,Math.floor(all/320))
+        for(const m of meshes){ const n=m.geometry.attributes.position.count; for(let i=0;i<n;i+=Math.min(every,Math.max(1,n>>2)))pts.push(m.getVertexPosition(i,new THREE.Vector3()).applyMatrix4(m.matrixWorld)) }
+        if(!pts.length){ bb.setFromCenterAndSize(tmpV.copy(h.pos).setY(h.pos.y+.05),new THREE.Vector3(.36,.24,.36)); for(let i=0;i<8;i++)pts.push(new THREE.Vector3(i&1?bb.max.x:bb.min.x,i&2?bb.max.y:bb.min.y,i&4?bb.max.z:bb.min.z)) }
+        h.corners=pts; h.mid=bb.setFromPoints(pts).getCenter(new THREE.Vector3())
+      }
+      tmpV.copy(h.mid).applyMatrix4(camera.matrixWorldInverse); if(tmpV.z>-.15)return null
+      let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9
+      for(const c of h.corners){ tmpV.copy(c).applyMatrix4(camera.matrixWorldInverse); tmpV.z=Math.min(tmpV.z,-.12); tmpV.applyMatrix4(camera.projectionMatrix); x0=Math.min(x0,tmpV.x);x1=Math.max(x1,tmpV.x);y0=Math.min(y0,tmpV.y);y1=Math.max(y1,tmpV.y) }
+      const x=((x0+x1)/2+1)/2*W, y=(1-(y0+y1)/2)/2*H, pad=W<H?7:10
+      const rx=Math.min(W*.42,Math.max(26,(x1-x0)*W/4*1.16+pad)), ry=Math.min(H*.3,Math.max(22,(y1-y0)*H/4*1.16+pad))
+      return {x,y,rx,ry,on:x>W*.06&&x<W*.94, off:x<-4||x>W+4, out:y<H*.03||y>H*.97}
+    },
     // first-visit walkthrough: which controls are live yet
     setControls({walk=true,look=true,open=true}={}){ state.allowWalk=walk; state.allowLook=look; state.allowOpen=open; if(!walk){keys.clear();stick.x=stick.y=0} },
     closeSystem(){ exitSystem() },

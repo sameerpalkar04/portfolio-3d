@@ -16,11 +16,11 @@ import { systemHour } from './ui/time'
 import { SPOTS, FUN_SPOTS, barName } from './ui/spots'
 import { TimeSlider } from './ui/panels'
 import { LaptopDock, PhoneDock, CloseUpBar, CornerBar, BarName, Count } from './ui/Dock'
-import { SpotCue } from './ui/Cues'
+import { NateCue } from './ui/Cues'
 import { WalkCard, ModeChoice } from './ui/Walkthrough'
 import { TossBar } from './ui/Toss'
 import { AiIcon } from './ui/NateMark'
-import { Left, Right, Download, Out, Zoom, Rotate, Back, Play, Pause, Next, Globe, Grid, Burger, Chevron } from './ui/icons'
+import { Left, Right, Download, Out, Zoom, Rotate, Back, Play, Pause, Next, Globe, Grid, Chevron } from './ui/icons'
 
 import PROFILE from './content/profile.json'
 const SITE_PROFILE = PROFILE
@@ -129,6 +129,17 @@ const NATE_CLOSEUP = {
   music: { label: 'Song picks', asks: ['What music does he like?', 'Tell me about this song', 'What does he do?'] },
   pets: { label: 'Rio & Bruno', asks: ['Who are Rio and Bruno?', 'What breed are they?', 'What does he do?'] },
 }
+// asked from a cue in the room ("Ask me about it"): questions about that thing, without having opened it
+const NATE_ROOM = {
+  projects: { label: 'Projects', asks: ['Which project should I start with?', 'What does he build with?'] },
+  about: { label: 'About me', asks: ['Where does he work now?', 'What did he study?'] },
+  achievements: { label: 'Achievements', asks: ['What has he won?', 'Which hackathons did he do?'] },
+  resume: { label: 'Résumé', asks: ['What’s his current role?', 'What are his main skills?'] },
+  contact: { label: 'Contact', asks: ['How do I reach him?', 'Where is he based?'] },
+  photos: { label: 'Photos', asks: ['What does he shoot?', 'Does he shoot often?'] },
+  music: { label: 'Song picks', asks: ['What music does he like?', 'What does he do?'] },
+  pets: { label: 'Rio & Bruno', asks: ['Who are Rio and Bruno?', 'What breed are they?'] },
+}
 const HOLD_MS = 550
 // Paper toss: what Nate says (his bubble pops up by the bin). Picked at random so it doesn't repeat itself.
 const pick = (a) => a[Math.floor(Math.random() * a.length)]
@@ -206,7 +217,7 @@ function uiMap() {
     if (!label) continue
     const cy = r.top + r.height / 2, cx = r.left + r.width / 2
     const where = `${cy < H / 3 ? 'top' : cy > H * 2 / 3 ? 'bottom' : 'middle'} ${cx < W / 3 ? 'left' : cx > W * 2 / 3 ? 'right' : 'centre'}`
-    const kind = cue ? 'hint card (click to expand)' : el.matches('.joystick') ? 'joystick' : el.tagName === 'A' ? 'link' : el.tagName === 'INPUT' ? 'field' : 'button'
+    const kind = cue && el.matches('.cue-row') ? 'hint card (click to expand)' : el.matches('.joystick') ? 'joystick' : el.tagName === 'A' ? 'link' : el.tagName === 'INPUT' ? 'field' : 'button'
     const id = `u${++n}`
     map.set(id, el); out.push({ id, label, kind, where })
     if (n >= 45) break
@@ -240,10 +251,10 @@ const uiOpener = (target) => { const el = NATE_UI.map.get(target)?.opens?.(); re
 // Nate never lands on top of the site's own UI: these are the boxes he steers clear of (cards, cues, bars,
 // panels, buttons), read fresh from the page each time he places something
 const NATE_AVOID = '.surf, .blk, .pd-go, .name-tag, .joystick, .cert-card, .cert-box, .rotate-back-card'
-function uiRects(kb = 0) {
+function uiRects(kb = 0, noStick = false, noCue = false) {
   const W = window.innerWidth, H = window.innerHeight - kb, out = []
   for (const el of document.querySelectorAll(NATE_AVOID)) {
-    if (el.closest('.nate-buddy') || hiddenEl(el)) continue
+    if (el.closest('.nate-buddy') || hiddenEl(el) || (noStick && el.closest('.joystick')) || (noCue && el.closest('.nc'))) continue
     let r = el.getBoundingClientRect()
     // a phone's bar on its way to a new height counts as already there, so Nate makes room as it grows, not after
     if (el.dataset.h && !isLocked()) r = new DOMRect(r.left, r.bottom - el.dataset.h, r.width, +el.dataset.h)
@@ -330,6 +341,10 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
   const parked = useRef(false)
   const hlRef = useRef(null)
 
+  // busy with you in any way: he isn't giving the room's cues as well (phones: waiting in his bubble doesn't count)
+  useEffect(() => { document.body.classList.toggle('nate-busy', mode !== 'idle' && mode !== 'bubble'); return () => document.body.classList.remove('nate-busy') }, [mode])
+  const [about, setAbout] = useState(null) // what he was asked about from its cue
+  useEffect(() => { if (mode === 'idle') setAbout(null) }, [mode])
   // while he's being asked, the keyboard is his (the room and close-ups ignore it)
   useEffect(() => { const on = mode === 'ask' || mode === 'busy'; document.body.classList.toggle('nate-open', on); return () => document.body.classList.remove('nate-open') }, [mode])
   useEffect(() => { if (locked) { setMode((m) => (m === 'hello' ? m : 'idle')); setAns(null) } }, [locked])
@@ -358,6 +373,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
     if (locked) return
     setAt(null); setAns(null); setText(''); setMode('ask')
   }, [locked])
+  useEffect(() => { const on = (e) => { setAbout(e.detail); open() }; window.addEventListener('nate-ask', on); return () => window.removeEventListener('nate-ask', on) }, [open])
   const close = useCallback(() => { parked.current = false; setMode('idle'); setAns(null); setText(''); moved.current = false }, [])
   // dragging: the phone bubble, and the laptop pill. A press that doesn't travel stays a plain tap / click.
   const moved = useRef(false) // the pill was put somewhere by hand: leave it there
@@ -556,6 +572,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
       const s = spotAt?.(r.target.place)
       if (s) ring = { x: s.x, y: s.y, r: Math.max(26, Math.min(80, window.innerHeight * .24 / Math.max(.8, s.dist))) }
     }
+    if (ring && hitArea({ x: ring.x - ring.r, y: ring.y - ring.r, w: ring.r * 2, h: ring.r * 2 }, uiRects(0), 4) > 0) ring = null // (never over the interface)
     const m = mouse.current
     const anchor = touch ? { x: window.innerWidth - 22, y: window.innerHeight * .32 } : { x: m.x + 16, y: m.y + 18 }
     setText('')
@@ -581,6 +598,7 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
       const sp = spotAt?.(r.target.place)
       if (sp) ring = { x: sp.x, y: sp.y, r: Math.max(26, Math.min(80, window.innerHeight * .24 / Math.max(.8, sp.dist))) }
     }
+    if (ring && hitArea({ x: ring.x - ring.r, y: ring.y - ring.r, w: ring.r * 2, h: ring.r * 2 }, uiRects(0), 4) > 0) ring = null
     setAns((a) => ({ ...a, q: v, text: r.reply, error: !!r.error, ring: ring || (r.target ? null : a.ring) }))
     setFollow(''); setFollowBusy(false)
     if (away) { setBub((b) => (b ? { ...b, news: true } : b)); return } // (the bubble shows a dot: there's a reply)
@@ -702,14 +720,14 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
   })
   // where the pill goes: by the cursor (phones: just above the keyboard, or above the bar), clear of the site's UI
   const chips = mode === 'ask' && !text
-  const ctx = NATE_CLOSEUP[closeUp] || null, asks = ctx ? ctx.asks : NATE_PILL_ASKS
+  const ctx = NATE_CLOSEUP[closeUp] || NATE_ROOM[about] || null, asks = ctx ? ctx.asks : NATE_PILL_ASKS
   useLayoutEffect(() => {
     if (mode !== 'ask' && mode !== 'busy') return
     const el = pillRef.current; if (!el) return
     const W = window.innerWidth, H = window.innerHeight, w = el.offsetWidth, h = el.offsetHeight
     if (touch) {
       // slide up from the keyboard (or the bottom) until nothing is underneath
-      const rs = uiRects(kb), x = 12
+      const rs = uiRects(kb, true), x = 12 // (the joystick steps away while he's open: its place is free)
       let y = H - kb - 12 - h
       for (let k = 0; k < 8; k++) {
         const hit = rs.filter((r) => hitArea({ x, y, w, h }, [r], 6) > 0)
@@ -1266,10 +1284,12 @@ function BookPages({ onClose, getRect, setSide, book = BOOK, page = null }) {
     </motion.div>}
     {aspect && <div ref={measure} className="book-measure" aria-hidden="true">{Array.from({ length: BOOK_LAST + 1 }, (_, sp) =>
       <div key={sp} className="book-live" style={{ position: 'fixed', left: -100000, top: 0, width: 1000, height: 1000 * aspect, visibility: 'hidden', pointerEvents: 'none' }}><div className="book-spread">{bookSpreadOf(L, sp, () => {})}</div></div>)}</div>}
-    <CloseUpBar><div className="surf cu-pill" onClick={stop}><BarName>About me</BarName>
-      <Count n={solo ? idx + 1 : Math.min(BOOK_PAGES, spread * 2 + 2)} of={BOOK_PAGES}/>
+    {/* phones: the arrows first, big, with where you are after them */}
+    <CloseUpBar><div className="surf cu-pill" onClick={stop}>
+      {!touch && <Count n={Math.min(BOOK_PAGES, spread * 2 + 2)} of={BOOK_PAGES}/>}
       <button className="cu-ic o" disabled={first} onClick={() => step(-1)} aria-label="Previous page" title={touch ? undefined : 'Previous page (←)'}><Left/></button>
       <button className="cu-ic k" disabled={last} onClick={() => step(1)} aria-label="Next page" title={touch ? undefined : 'Next page (→)'}><Right/></button>
+      {touch && <BarName sub={<><i>{solo ? idx + 1 : Math.min(BOOK_PAGES, spread * 2 + 2)}</i> / {BOOK_PAGES}</>}>About me</BarName>}
     </div></CloseUpBar>
   </motion.div>
 }
@@ -1469,7 +1489,9 @@ function ComputerView({ onClose, getRect }) {
   // phones: one Zoom button opens a slider, from the normal size up to 2.5×
   const ZMAX = 2.5
   const [zoom, setZoomV] = useState(1), zi = zoom > 1.001 ? 1 : 0
-  const [zoomOpen, setZoomOpen] = useState(false)
+  const [zoomOpen, setZoomOpen] = useState(false), bar = useContext(BarCtx), setZooming = bar?.setZooming
+  // (joystick: the bar holds the "Rotate" hint, and draws in to make room for the slider)
+  useEffect(() => { setZooming?.(zoomOpen); return () => setZooming?.(false) }, [zoomOpen, setZooming])
   const disp = useRef(null), centre = useRef([.5, .5])
   // phones: a tip about the zoom buttons on the lock screen; the screen stays locked a little longer so
   // the tip is gone before the desktop appears
@@ -1548,12 +1570,13 @@ function ComputerView({ onClose, getRect }) {
       </motion.div>}</AnimatePresence>
       {isTouch() && <>
         <CornerBar>
-          <AnimatePresence>{zoomOpen && <motion.div key="zoom" className="surf cu-zoom" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 12 }} transition={{ duration: .2 }}>
-            <TimeSlider turned label="Zoom" value={(zoom - 1) / (ZMAX - 1) * 5} onChange={(v) => setZoom(1 + v / 5 * (ZMAX - 1))}/><b>{zoom.toFixed(1)}×</b>
-          </motion.div>}</AnimatePresence>
           <button className="bt surf cu-round" onClick={() => setZoomOpen((o) => !o)} aria-expanded={zoomOpen} aria-label="Zoom"><Zoom size={22}/></button>
         </CornerBar>
-        <div className="surf turn-cue"><Rotate size={18}/>Rotate for a bigger view</div>
+        {/* the zoom slider stands upright above its button (to someone reading the screen sideways), where the hint was */}
+        <AnimatePresence>{zoomOpen && <motion.div key="zoom" className="surf cu-zoom" initial={{ clipPath: 'inset(-40px 100% -40px -40px round 32px)', opacity: 0 }} animate={{ clipPath: 'inset(-40px -40px -40px -40px round 32px)', opacity: 1, transition: { duration: .42, ease: [.65, 0, .35, 1], delay: .16, opacity: { duration: .12, delay: .2 } } }} exit={{ clipPath: 'inset(-40px 100% -40px -40px round 32px)', opacity: 0, transition: { duration: .36, ease: [.65, 0, .35, 1], opacity: { duration: .1, delay: .26 } } }}>
+          <TimeSlider label="Zoom" value={(zoom - 1) / (ZMAX - 1) * 5} onChange={(v) => setZoom(1 + v / 5 * (ZMAX - 1))}/><b>{zoom.toFixed(1)}×</b>
+        </motion.div>}</AnimatePresence>
+        {!bar?.joystick && <div className={`surf turn-cue${zoomOpen ? ' off' : ''}`}><Rotate size={18}/>Rotate to enlarge</div>}
       </>}
     </>}
     {!isTouch() && <CloseUpBar><div className="surf cu-pill is-words"><BarName sub="Click an app to open it">Projects</BarName></div></CloseUpBar>}
@@ -1650,13 +1673,14 @@ function AchievementsView({ certId, getRect, onNext, onPrev, onBack, awards: ACH
           </motion.article>
         </div>)}</AnimatePresence>
     <CloseUpBar>{!certId
-      ? <div className="surf cu-pill is-words"><BarName sub={phone ? 'Swipe · top 2 are hackathon wins' : 'Top 2 are hackathon wins'}>Achievements</BarName></div>
+      ? <div className="surf cu-pill is-words"><BarName sub="Top 2 are hackathon wins">Achievements</BarName></div>
       : certReady && <>
         {/* the hackathon wins: next / previous go between the two of them only. A certificate of recognition has
             just the way back to the whole wall (pick another there). */}
-        <div className={`surf cu-pill${certWin && wins > 1 ? '' : ' is-words'}`}><BarName keep>{certWin ? 'Hackathon wins' : 'Recognition'}</BarName>
+        <div className={`surf cu-pill${certWin && wins > 1 ? '' : ' is-words'}`}>{!(phone && certWin) && <BarName keep>{certWin ? 'Hackathon wins' : 'Recognition'}</BarName>}
           {certWin && wins > 1 && <><button className="cu-ic o" onClick={onPrev} aria-label="Previous certificate" title={phone ? undefined : 'Previous certificate (←)'}><Left/></button>
             <button className="cu-ic k" onClick={onNext} aria-label="Next certificate" title={phone ? undefined : 'Next certificate (→)'}><Right/></button></>}
+          {phone && certWin && <BarName sub="Wins">Hackathon</BarName>}
         </div>
         {phone ? <button className="bt pd-back" onClick={onBack} aria-label="Back to all certificates"><Grid size={15}/>All</button>
           : <button className="bt blk dk-back" onClick={onBack}><Back size={16}/>All certificates</button>}
@@ -1741,8 +1765,7 @@ function MusicPanel({ onClose, onMusic, songs: SONGS = SONG_LIST, disco, onDisco
   // laptop: the list folds away and leaves just the player
   const [folded, setFolded] = useState(false), [inRef, inner] = useSize()
   // the songs, with what's playing, the controls and the way back along the foot of the same card
-  const box = <article ref={card} className={`surf mc${phone ? ' is-touch' : folded ? ' is-folded' : ''}`} onClick={stop}>
-    <div className="mc-fold" inert={folded} style={phone || !inner.h ? undefined : { height: folded ? 0 : inner.h }}><div className="mc-in" ref={inRef}>
+  const list = <div className="mc-fold" inert={folded} style={phone || !inner.h ? undefined : { height: folded ? 0 : inner.h }}><div className="mc-in" ref={inRef}>
       <header className="mc-head"><h3>On my speaker</h3>{onDisco && <button className={`bt mc-disco${disco ? ' on' : ''}`} onClick={onDisco} aria-pressed={disco} title={disco ? 'Turn off the disco lights' : 'Turn on the disco lights'}><Globe size={15}/>Disco</button>}</header>
       <ol className="mc-list">{SONGS.map((s, i) => <li key={s.id}>
         <div className={`music-row${i === cur ? ' on' : ''}${i === cur && playing ? ' is-playing' : ''}`} role="button" tabIndex={0} onClick={() => playAt(i)} onKeyDown={(e) => { if (e.key === 'Enter') playAt(i) }} aria-label={`Play ${s.title}`}>
@@ -1753,7 +1776,7 @@ function MusicPanel({ onClose, onMusic, songs: SONGS = SONG_LIST, disco, onDisco
         </div>
       </li>)}</ol>
     </div></div>
-    <div className="mc-foot">
+  const foot = <>
       {!phone && <img className="mc-art" src={song.art} alt="" width="44" height="44"/>}
       <span className="mc-now"><b>{started ? song.title : 'Song picks'}</b><small>{missing ? 'No preview for this one' : loading ? 'Loading…' : started ? song.by : phone ? 'Tap play' : 'Click play'}</small></span>
       {missing
@@ -1762,12 +1785,15 @@ function MusicPanel({ onClose, onMusic, songs: SONGS = SONG_LIST, disco, onDisco
       <button className="cu-ic" onClick={next} aria-label="Next song"><Next/></button>
       {!phone && onDisco && <button className={`cu-ic mc-disco2${disco ? ' on' : ''}`} inert={!folded} onClick={onDisco} aria-pressed={disco} aria-label="Disco lights" title={disco ? 'Turn off the disco lights' : 'Turn on the disco lights'}><Globe size={20}/></button>}
       {!phone && <button className="cu-ic mc-flip" onClick={() => setFolded((f) => !f)} aria-expanded={!folded} aria-label={folded ? 'Show song list' : 'Hide song list'} title={folded ? 'Show song list' : 'Hide song list'}><Chevron size={22}/></button>}
-      {bar && (phone ? <><button className="bt pd-back" onClick={bar.onBack}>Back</button>{bar.onMenu && <button className="bt pd-menu" onClick={bar.onMenu} aria-label="Open menu"><Burger className="h"/></button>}</>
-        : <button className="bt blk dk-back" onClick={bar.onBack} title="Back to the room"><Back size={16}/>Back</button>)}
-    </div>
+      {bar && !phone && <button className="bt blk dk-back" onClick={bar.onBack} title="Back to the room"><Back size={16}/>Back</button>}
+    </>
+  const box = <article ref={card} className={`surf mc${phone ? ' is-touch' : folded ? ' is-folded' : ''}`} onClick={stop}>
+    {list}<div className="mc-foot">{foot}</div>
   </article>
+  // phones: the bar itself grows into the songs (its `top`), and the controls sit in it like any other close-up's
+  const inBar = bar && phone && <>{bar.top && createPortal(<article ref={card} className="mc is-touch in-bar" onClick={stop}>{list}</article>, bar.top)}<CloseUpBar>{foot}</CloseUpBar></>
   return <motion.div className="phone-overlay music-overlay" onClick={backdropClose(onClose)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .2 }}>
-    {phone || !bar ? box : bar.slot && createPortal(<div className={`mc-at${folded ? ' is-folded' : ''}`}>{box}</div>, bar.slot)}
+    {inBar || (!bar ? box : bar.slot && createPortal(<div className={`mc-at${folded ? ' is-folded' : ''}`}>{box}</div>, bar.slot))}
   </motion.div>
 }
 
@@ -1853,7 +1879,7 @@ function ResumeView({ onClose, getRect, setInsets }) {
     {/* phones: Google Drive's viewer, since some (Android) have no built-in PDF viewer and would just download it */}
     <CloseUpBar><div className="surf cu-pill" onClick={stop}><BarName sub={touch ? 'Pinch to zoom' : null}>Résumé</BarName>
       <a className={`cu-ic${touch ? '' : ' o'}`} href={RESUME_DOWNLOAD} download={RESUME_NAME} aria-label="Download résumé" title="Download résumé"><Download/></a>
-      <a className="bt cu-tab" href={touch ? RESUME_VIEW : RESUME_URL} target="_blank" rel="noreferrer" title="Open in a new tab">New tab</a>
+      <a className={touch ? 'cu-ic' : 'bt cu-tab'} href={touch ? RESUME_VIEW : RESUME_URL} target="_blank" rel="noreferrer" aria-label="Open in a new tab" title="Open in a new tab">{touch ? <Out/> : 'New tab'}</a>
     </div></CloseUpBar>
   </motion.div>
 }
@@ -1868,6 +1894,7 @@ const PHOTO_CAPS = PHOTO_INFO
 
 // The camera, picked up: photos appear on its rear screen, with buttons to step through them.
 function CameraView({ onClose, getRect, photos: PHOTOS = PHOTO_SRCS, info: PHOTO_INFO = PHOTO_CAPS, start = 0 }) {
+  const bar = useContext(BarCtx)
   const [rect, setRect] = useState(null)
   const [i, setI] = useState(start)
   useEffect(() => { setI(start) }, [start])
@@ -1906,7 +1933,7 @@ function CameraView({ onClose, getRect, photos: PHOTOS = PHOTO_SRCS, info: PHOTO
         <button className="cu-ic k" onClick={() => step(1)} disabled={n < 2} aria-label="Next photo" title={isTouch() ? undefined : 'Next photo (→)'}><Right/></button></>
       // phones: the camera fills the screen sideways, so its controls sit in the corners, turned with it
       return isTouch()
-        ? rect && <><CornerBar><div className="surf cu-pill">{nav}</div></CornerBar><div className="surf turn-cue"><Rotate size={18}/>Rotate for a bigger view</div></>
+        ? rect && <><CornerBar><div className="surf cu-pill">{nav}</div></CornerBar>{!bar?.joystick && <div className="surf turn-cue"><Rotate size={18}/>Rotate to enlarge</div>}</>
         : <CloseUpBar><div className="surf cu-pill" onClick={(e) => e.stopPropagation()}><BarName>Photos</BarName><Count n={n ? i + 1 : 0} of={n}/>{nav}</div></CloseUpBar>
     })()}
   </motion.div>
@@ -1914,8 +1941,10 @@ function CameraView({ onClose, getRect, photos: PHOTOS = PHOTO_SRCS, info: PHOTO
 
 // Phones: an on-screen joystick. Push up/down to walk forward/back, left/right to turn; how far you push
 // sets the speed. Letting go springs the knob back to the middle.
-function Joystick({ onStick }) {
+function Joystick({ onStick, away }) {
   const base = useRef(null), [knob, setKnob] = useState({ x: 0, y: 0, active: false })
+  // switched to from Settings: the panel is still there, so it waits for it to shrink first
+  const [late] = useState(() => document.body.classList.contains('menu-open'))
   const R = 33 // how far the knob travels from the centre (px)
   const move = (e) => {
     const r = base.current.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2
@@ -1929,7 +1958,8 @@ function Joystick({ onStick }) {
   }
   const end = () => { setKnob({ x: 0, y: 0, active: false }); onStick(0, 0) }
   useEffect(() => () => onStick(0, 0), [onStick])
-  return <div className="joystick" aria-label="Movement joystick: drag to walk and turn">
+  // it stays put while something is open, out of sight, and comes back once the bar has made room for it
+  return <div className={`joystick${late ? ' late' : ''}${away ? ' away' : ''}`} inert={away} aria-label="Movement joystick: drag to walk and turn">
     <div ref={base} className={`surf joy-base${knob.active ? ' on' : ''}`}
       onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); move(e) }}
       onPointerMove={(e) => { if (knob.active) move(e) }} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
@@ -2143,6 +2173,13 @@ export default function App() {
   }, [nateGo, screenNow, startTour, touchUI])
   const nateCtx = { messages: nateMsgs, busy: nateBusy, send: nateSend, go: nateGo }
   // where a place in the room is on screen right now (null when it's out of view): for Nate to point at
+  // how much of something in the room is under the interface (measured a few times a second): he doesn't circle that
+  const coverAt = useRef({ t: 0, rs: [] })
+  const cueCover = useCallback((b, more) => {
+    const c = coverAt.current, t = performance.now(); if (t - c.t > 150) { c.t = t; c.rs = uiRects(0, false, true) }
+    return hitArea({ x: b.x - b.rx, y: b.y - b.ry, w: b.rx * 2, h: b.ry * 2 }, [...c.rs, more], 3) / (b.rx * b.ry * 4)
+  }, [])
+  const cueBox = useCallback((id) => sceneRef.current?.spotBox?.(id) || null, [])
   const nateSpot = useCallback((place) => sceneRef.current?.inView?.().find((x) => x.id === place) || null, [])
   const getTourSpot = useCallback(() => sceneRef.current?.inView?.()[0] || null, [])
   const getPhoneRect = useCallback(() => sceneRef.current?.phoneScreenRect() ?? null, [])
@@ -2165,11 +2202,11 @@ export default function App() {
   // dragging the time slider lights the room directly, without re-rendering the whole app each move
   useEffect(() => { const on = (e) => sceneRef.current?.setTimeOfDay(e.detail); window.addEventListener('time-live', on); return () => window.removeEventListener('time-live', on) }, [])
   useEffect(() => { const timer = window.setInterval(() => setClockHour(systemHour()), 60000); return () => window.clearInterval(timer) }, [])
-  // the bar: a close-up puts its own controls into it (slot), and gets its way back and its menu from it
-  const [slot, setSlot] = useState(null), [openMenu, setMenu] = useState(null)
-  const bar = { slot, onBack: closeSystem, onMenu: touchUI && !buttonsMode && systemOpen ? openMenu : null }
-  // phones: these fill the screen, so once the camera lands their controls sit on them instead of in the bar
-  const corner = touchUI && systemOpen && camLanded && ['photos', 'projects', 'music'].includes(systemApp)
+  // the bar: a close-up puts its own controls into it (slot), and gets its way back from it. `top` is the room above them (the speaker's songs, on a phone)
+  const [slot, setSlot] = useState(null), [top, setTop] = useState(null), [zooming, setZooming] = useState(false)
+  const bar = { slot, top, setZooming, onBack: closeSystem, joystick: touchUI && !buttonsMode }
+  // phones: these fill the screen sideways, so their controls sit in the corners instead of in the bar, which stays as it is
+  const corner = touchUI && systemOpen && ['photos', 'projects'].includes(systemApp)
   const Dock = touchUI ? PhoneDock : LaptopDock
   const cardStep = introPhase !== 'corner' || systemOpen ? null : showExplore ? 'explore' : showCue && (!touchUI || moveMode) && !tourDone ? tourStep : null
   const touring = !tourDone && !showExplore
@@ -2202,13 +2239,13 @@ export default function App() {
           teach={buttonsMode && showCue && touring ? { walk: 'work', play: 'life', settings: 'set' }[tourStep] || null : miniOn && buttonsMode ? { walk: 'work', play: 'life' }[mini.step] || null : null}
           preview={showCue && tourStep === 'demo' && !showExplore} hidden={showExplore && !systemOpen} hint={stuck} touring={touring && tourStep !== 'demo'}
           buttonsMode={buttonsMode} moveMode={moveMode} onMoveMode={changeMode}
-          ownBack={(systemOpen && !touchUI && systemApp === 'music') || !!certId} corner={corner} setSlot={setSlot} setMenu={setMenu}/>
-        {touchUI && moveMode === 'joystick' && !systemOpen && <Joystick onStick={setStick}/>}
+          ownBack={(systemOpen && !touchUI && systemApp === 'music') || !!certId} corner={corner} turnHint={corner && !land && !zooming} songs={systemOpen && systemApp === 'music'} landed={camLanded} setSlot={setSlot} setTop={setTop}/>
+        {touchUI && moveMode === 'joystick' && <Joystick onStick={setStick} away={systemOpen}/>}
       </>}
       {touchUI && <ModeChoice show={showCue && !moveMode && tourStep === 'walk' && introPhase === 'corner' && !systemOpen} onPick={pickMode}/>}
       <WalkCard step={cardStep || (miniOn && introPhase === 'corner' && !systemOpen ? mini.step : null)} onDone={miniOn ? miniDone : dismissCue} onStart={dismissExplore} moveMode={moveMode} mini={miniOn}/>
       {tourOn && <NateTour mode={touchUI ? (buttonsMode ? 'buttons' : 'joystick') : 'laptop'} getSpot={getTourSpot} onEnd={() => setTourOn(false)}/>}
-      <AnimatePresence mode="wait">{!showCue && !showExplore && !mini && tourStep === 'done' && introPhase === 'corner' && !systemOpen && hotspot && <SpotCue key={hotspot} id={hotspot}/>}</AnimatePresence>
+      {introPhase === 'corner' && <NateCue id={!showCue && !showExplore && !mini && !helloLock && tourStep === 'done' && !systemOpen ? hotspot : null} boxOf={cueBox} cover={cueCover}/>}
     </div>}
     {!loading && <TossBar/>}
     <NateBuddy locked={loading || tourStep !== 'done' || introPhase !== 'corner'} onAsk={nateSend} room={!systemOpen} spotAt={nateSpot} hello={nateHello} closeUp={systemOpen ? systemApp : null} onHelloLock={setHelloLock} onTour={answerTour}/>

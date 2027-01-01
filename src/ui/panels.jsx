@@ -1,7 +1,7 @@
 // What's inside the bar's panels: the time of day (Settings on phones, with the controls), Instructions, and the Work / Life places.
 // Each line carries its place in the order (--i), so the text arrives one line after another (ui.css: .lk).
 import { useEffect, useRef, useState } from 'react'
-import { fracAlong, isLocked } from '../orientation'
+import { fracAlong } from '../orientation'
 import { PHASES, sliderToHour, hourToSlider, clock } from './time'
 import { ALL_SPOTS, barName } from './spots'
 import { Up, Down, West, East } from './icons'
@@ -10,15 +10,14 @@ const i = (n) => ({ '--i': n })
 
 // A slider built from plain elements so dragging works the same with a mouse, a finger or a pen
 // (the native range input fights with touch scrolling on phones). Arrow keys also work.
-export function TimeSlider({ value, onChange, onInput, label = 'Time of day', turned = false }) {
+export function TimeSlider({ value, onChange, onInput, label = 'Time of day' }) {
   const track = useRef(null), dragging = useRef(false), raf = useRef(0), pending = useRef(null), last = useRef(null)
   // while dragging, the thumb follows the finger from local state at once; the room (an App-wide re-render and
   // the lighting) is updated at most once a frame, so a burst of pointer moves can't pile up and stall the drag
   const [drag, setDrag] = useState(null)
   const shown = drag ?? value
   useEffect(() => () => cancelAnimationFrame(raf.current), [])
-  // (turned: drawn a quarter turn round, as on the computer's screen on a phone; upright again once the phone is sideways)
-  const at = (x, y) => { const b = track.current.getBoundingClientRect(); return Math.min(5, Math.max(0, (turned ? (isLocked() ? (x - b.left) / b.width : (y - b.top) / b.height) : fracAlong(b, x, y)) * 5)) }
+  const at = (x, y) => { const b = track.current.getBoundingClientRect(); return Math.min(5, Math.max(0, fracAlong(b, x, y) * 5)) }
   const push = (v) => {
     pending.current = v
     if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; if (pending.current != null) { const p = pending.current; pending.current = null; onChange(p) } })

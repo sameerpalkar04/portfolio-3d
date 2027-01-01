@@ -104,12 +104,12 @@ body:is(.touring,.tour-look) .pn *{pointer-events:none!important}
 .dk-slot{display:flex;align-items:flex-end;gap:8px}.dk-slot:empty{display:none}
 .dk-back{display:flex;align-items:center;gap:6px;padding:0 17px;font-size:13px;font-weight:600}
 /* INTERACT and Back: a black pill inside a white one, like the place you're at */
-:is(.dk-go,.dk-slot>.dk-back,.dk-tail>.dk-back,.pd-go){isolation:isolate;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.06),0 10px 30px rgba(0,0,0,.12)}
-:is(.dk-go,.dk-slot>.dk-back,.dk-tail>.dk-back,.pd-go)::before{content:'';position:absolute;inset:6px;z-index:-1;border-radius:999px;background:var(--ink);transition:background-color .25s ease}
+:is(.dk-go,.dk-slot>.dk-back,.dk-tail>.dk-back){isolation:isolate;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.06),0 10px 30px rgba(0,0,0,.12)}
+:is(.dk-go,.dk-slot>.dk-back,.dk-tail>.dk-back)::before{content:'';position:absolute;inset:6px;z-index:-1;border-radius:999px;background:var(--ink);transition:background-color .25s ease}
 :is(.dk-slot>.dk-back,.dk-tail>.dk-back){position:relative;padding:0 21px}
 :is(.dk-go,.dk-slot>.dk-back,.dk-tail>.dk-back):hover:not(:disabled){background:#fff}:is(.dk-go,.dk-slot>.dk-back,.dk-tail>.dk-back):hover:not(:disabled)::before{background:#000}
 .dk-go:disabled::before{background:var(--soft)}
-.sweep{position:absolute;left:14px;top:27px;width:22px;height:22px;border-radius:50%;background:rgba(109,152,134,.35);box-shadow:0 0 0 2px var(--green);animation:sweep 2.6s ease-in-out infinite}
+.sweep{position:absolute;left:14px;top:27px;width:22px;height:22px;border-radius:50%;background:rgba(109,152,134,.35);box-shadow:0 0 0 2px var(--green);animation:sweep 2.8s ease-in-out .5s both}
 @keyframes sweep{0%{transform:translateX(0);opacity:0}10%{opacity:1}85%{opacity:1}100%{transform:translateX(314px);opacity:0}}
 
 /* ── a close-up's own controls ── */
@@ -123,7 +123,7 @@ body:is(.touring,.tour-look) .pn *{pointer-events:none!important}
 .cu-tab{display:inline-flex;align-items:center;height:32px;padding:0 13px;border-radius:999px;background:var(--soft);font-size:12.5px;flex:none}.cu-tab:hover{background:#e7e7e4}
 .cu-alone{position:fixed;left:0;right:0;bottom:22px;width:max-content;margin:0 auto;border-radius:28px;z-index:9}
 .cu-alone{display:flex;align-items:center}.cu-alone .cu-pill{box-shadow:none}.cu-alone .dk-back{height:32px;margin-right:7px;box-shadow:none}.cu-alone:empty{display:none}
-.cu-alone.is-touch{left:12px;right:12px;bottom:24px;width:auto;min-height:60px;border-radius:30px;display:flex;align-items:center;gap:4px;padding:0 9px 0 10px;box-sizing:border-box}
+.cu-alone.is-touch{left:12px;right:12px;bottom:24px;width:auto;min-height:64px;border-radius:32px;display:flex;align-items:center;gap:6px;padding:0 6px 0 10px;box-sizing:border-box}
 /* while the camera is still moving in, the controls can't be used yet (phones: they, and the songs, show as it lands) */
 body.cam-moving .dk-slot{pointer-events:none}body.cam-moving .mc{opacity:0;visibility:hidden}.mc{transition:opacity .35s ease}
 .pd-slot,.cu-br{transition:opacity .35s ease}
@@ -151,16 +151,15 @@ body.cam-moving :is(.pd-slot,.cu-br){opacity:0;pointer-events:none}
 .pd-tabs .bt[aria-current]{color:var(--ink)}
 .pd-tabs{display:flex;gap:18px}.pd-tabs .bt{height:32px;font-size:14px}
 @media (max-width:370px){.pd-tabs{gap:12px}.pd .big{font-size:36px}}
-.pd-menu{width:44px;height:44px;border-radius:50%;background:var(--green);color:#fff;flex:none}
+.pd-menu{width:52px;height:52px;border-radius:50%;background:var(--green);color:#fff;flex:none}
 .pd-menu:disabled{color:#fff;background:#b9c9c1}
 .pd>.pd-menu{position:absolute;right:6px;bottom:6px}
-.pd.is-close>.pd-menu{right:8px;bottom:8px}
 .pd-menu{display:grid;place-items:center}.pd-menu svg{grid-area:1/1;transition:opacity .25s ease,transform .35s cubic-bezier(.2,.8,.2,1)}
 .pd-menu .c{opacity:0;transform:rotate(-90deg) scale(.6)}.pd.open .pd-menu .c{opacity:1;transform:none}.pd.open .pd-menu .h{opacity:0;transform:rotate(90deg) scale(.6)}
-.pd-interact{position:absolute;right:56px;bottom:6px;width:100px;height:44px;border-radius:999px;background:var(--ink);color:#fff;font-weight:600;transition:opacity .2s ease,transform .3s ease}
-.pd.open .pd-interact,.pd-interact.off{opacity:0;transform:translateX(-8px);pointer-events:none}.pd.open .pd-interact{transition-delay:.2s}
-.pd-interact.late:not(.off),.pd-go.late:not(.hid){transition-delay:.6s}
-.pd-go{position:absolute;right:16px;bottom:calc(100px + var(--sb));height:52px;padding:0 24px;border-radius:999px;background:var(--ink);color:#fff;font-size:13px;font-weight:600;letter-spacing:.06em;box-shadow:0 6px 18px rgba(0,0,0,.15);pointer-events:auto;transition:opacity .25s ease,transform .35s cubic-bezier(.2,.8,.2,1)}
+.pd-interact{position:absolute;right:64px;bottom:6px;width:108px;height:52px;font-size:16px;border-radius:999px;background:var(--ink);color:#fff;font-weight:600;transition:opacity .22s ease .36s,transform .3s ease .36s}/* (the bar opens out for it first) */
+.pd.open .pd-interact,.pd-interact.off{opacity:0;transform:translateX(-8px);pointer-events:none;transition:opacity .16s ease,transform .2s ease}
+.pd:not(.open) .pd-interact.late:not(.off),.pd-go.late:not(.hid){transition-delay:.8s}
+.pd-go{position:absolute;right:28px;bottom:calc(100px + var(--sb));height:52px;padding:0 24px;border-radius:999px;background:#000;color:#fff;font-size:13px;font-weight:600;letter-spacing:.06em;box-shadow:0 6px 18px rgba(0,0,0,.15);pointer-events:auto;transition:opacity .25s ease,transform .35s cubic-bezier(.2,.8,.2,1)}
 .pd-go.hid{opacity:0;transform:translateY(10px) scale(.96);pointer-events:none}
 .pd-nav{position:absolute;left:0;right:0;bottom:0;height:64px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));transition:opacity .25s ease}
 .pd-nav.late:not(.away){transition-delay:.55s}.pd-nav.away{opacity:0;pointer-events:none;transition:opacity .16s ease}
@@ -168,65 +167,76 @@ body.cam-moving :is(.pd-slot,.cu-br){opacity:0;pointer-events:none}
 .pd-nav .teach::after,.pd-nav .hint::after{content:'';position:absolute;inset:8px 4px;border-radius:999px;box-shadow:inset 0 0 0 2px var(--green);animation:teach 1.6s ease-in-out infinite}
 .pd.open .teach::after{display:none}
 @keyframes teach{50%{opacity:.35}}
-.pd-close{position:absolute;left:0;right:0;bottom:0;height:60px;box-sizing:border-box;display:flex;align-items:center;gap:4px;padding:0 7px 0 10px;transition:opacity .2s ease;animation:cu-fade .35s ease .55s backwards}
+.pd-close{position:absolute;left:0;right:0;bottom:0;height:64px;box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:0 6px 0 6px;transition:opacity .25s ease .34s;animation:cu-fade .35s ease .55s backwards}
 .pd-close.leaving{opacity:0;pointer-events:none;transition:opacity .16s ease}
-.pd.is-joystick .pd-close{padding-right:54px;gap:4px}
-.pd.open .pd-close{opacity:0;pointer-events:none}
+.pd.is-joystick .pd-close{padding-right:64px}
+.pd.open :is(.pd-close,.pd-top){opacity:0;pointer-events:none;transition:opacity .16s ease}
+/* (the bar is wide already: it only has to grow, so the text needn't wait as long) */
+.pd.wide.is-joystick.open .pd-tabs{transition-delay:.4s}.pd.wide.is-joystick.open:not(.switched) .sw .lk{animation-delay:calc(.4s + var(--i)*.06s)}.pd.wide.is-buttons.open:not(.switched) .sw .lk{animation-delay:calc(.3s + var(--i)*.045s)}
+/* the speaker's songs, above its controls */
+.pd-top{position:absolute;right:0;display:flex;flex-direction:column;opacity:0;pointer-events:none;transition:opacity .16s ease}.pd-top.on{opacity:1;pointer-events:auto;transition:opacity .3s ease .4s}.pd-top.leaving{opacity:0;transition:opacity .16s ease}
 .pd-slot{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:inherit}
 :is(.pd-slot,.cu-alone.is-touch) .cu-name{flex:1 1 auto;flex-direction:column;align-items:stretch;gap:0;padding-left:8px;line-height:1.2}
-:is(.pd-slot,.cu-alone.is-touch) :is(.cu-name b,.cu-name small){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:is(.pd-slot,.cu-alone.is-touch) .cu-name small{font-size:12.5px;color:#7a7a7a}
+:is(.pd-slot,.cu-alone.is-touch) :is(.cu-name b,.cu-name small){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:is(.pd-slot,.cu-alone.is-touch) .cu-name small{font-size:12px;color:#737373}
 .pd-slot>*{animation:cu-in .4s ease backwards}.pd-slot>*:nth-child(2){animation-delay:.05s}.pd-slot>*:nth-child(3){animation-delay:.1s}.pd-slot>*:nth-child(4){animation-delay:.15s}
 :is(.pd-slot,.cu-alone.is-touch) .cu-pill{all:unset;display:contents}
-.pd-slot .cu-tab{height:40px;padding:0 12px;background:none}
-.pd.is-joystick .pd-slot .cu-tab{padding:0 9px}
-:is(.pd-slot,.cu-corner,.mc.is-touch,.cu-alone.is-touch) .cu-ic{width:42px;height:42px}
+:is(.pd-slot,.cu-corner,.mc.is-touch,.cu-alone.is-touch) .cu-ic{width:52px;height:52px}:is(.pd-slot,.cu-corner) .cu-ic svg:not(.mc-ring){width:24px;height:24px}
 :is(.pd-slot,.cu-alone.is-touch) .cu-name b{font-size:15px}:is(.pd-slot,.cu-alone.is-touch) .cu-count{font-size:18px}
-.pd-slot .cu-tab,.cu-alone.is-touch .cu-tab{font-size:14px}.cu-corner .cu-pill{height:56px}
-.pd.is-joystick .pd-slot .cu-ic{width:36px;height:36px}
-.pd-back{height:46px;padding:0 16px;border-radius:999px;background:var(--ink);color:#fff;font-weight:600;display:inline-flex;align-items:center;gap:6px;flex:none}
-.pd.is-joystick .pd-back{height:44px;padding:0 12px;font-size:14px;margin-right:2px}
+.pd-slot .cu-tab,.cu-alone.is-touch .cu-tab{font-size:14px}.cu-corner .cu-pill{height:64px}
+.pd-back{height:52px;padding:0 13.5px;border-radius:999px;background:var(--ink);color:#fff;font-weight:600;display:inline-flex;align-items:center;gap:6px;flex:none}
 @keyframes cu-fade{from{opacity:0}to{opacity:1}}
 @keyframes cu-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 /* camera and computer, turned sideways with what's on screen: controls in the corners */
 .cu-corner{position:absolute;transform:rotate(90deg);pointer-events:none;z-index:2}
-.cu-corner>div{position:absolute;right:calc(20px + var(--sb));display:flex;align-items:center;gap:8px;pointer-events:auto;animation:cu-fade .45s ease backwards}
-.cu-tr{top:16px}.cu-br{bottom:16px}
-.cu-corner :is(.pd-back,.pd-menu){height:46px;box-shadow:0 6px 18px rgba(0,0,0,.18)}.cu-corner .pd-menu{width:46px}
-.cu-corner .cu-pill{gap:4px;padding:0 7px}.cu-corner .cu-count{min-width:58px;text-align:center;font-size:17px}
-.cu-round{width:56px;height:56px;border-radius:50%;display:grid;place-items:center}
-.cu-zoom{height:56px;border-radius:999px;display:flex;align-items:center;gap:14px;padding:0 20px 0 18px;width:236px;box-sizing:border-box}.cu-zoom b{font-size:14px;font-weight:500;min-width:34px;text-align:right}
-body.menu-open .cu-corner{visibility:hidden}
-.turn-cue{position:absolute;left:0;right:0;bottom:calc(20px + var(--sb));width:max-content;margin:0 auto;height:44px;border-radius:999px;display:flex;align-items:center;gap:8px;padding:0 16px 0 12px;white-space:nowrap;font-size:13.5px;font-weight:500;pointer-events:none;animation:cu-in .5s cubic-bezier(.2,.8,.2,1) backwards}
+.cu-corner>div{position:absolute;right:calc(24px + var(--sb));display:flex;align-items:center;gap:8px;pointer-events:auto;animation:cu-fade .45s ease backwards}
+.cu-tr{top:22px}.cu-corner>.cu-tr.is-joy{right:calc(98px + var(--sb))}/* (above the menu button, which doesn't move) */.cu-br{bottom:16px}
+.cu-corner .pd-back{box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.cu-corner .cu-pill{gap:6px;padding:0 6px}.cu-corner .cu-count{min-width:58px;text-align:center;font-size:17px}
+.cu-round{width:64px;height:64px;border-radius:50%;display:grid;place-items:center}
+.cu-zoom{position:absolute;left:88px;right:88px;bottom:calc(24px + var(--sb));height:64px;border-radius:999px;display:flex;align-items:center;gap:10px;padding:0 8px 0 16px;box-sizing:border-box;pointer-events:auto;z-index:2}.cu-zoom b{flex:none;width:34px;font-size:14px;font-weight:500;text-align:center;font-variant-numeric:tabular-nums;transform:rotate(90deg)}
+.cu-zoom{transition:filter .25s ease .66s,visibility 0s .66s}body.menu-open .cu-zoom{filter:opacity(0);visibility:hidden;transition:filter .16s ease,visibility 0s .16s}
+.cu-corner,.turn-cue{transition:opacity .25s ease .66s}body.menu-open .cu-corner{opacity:0;transition:opacity .16s ease}body.menu-open .cu-corner>div{pointer-events:none}
+.turn-cue{position:absolute;left:0;right:0;bottom:calc(24px + var(--sb));width:max-content;margin:0 auto;height:64px;border-radius:999px;display:flex;align-items:center;gap:8px;padding:0 24px 0 20px;white-space:nowrap;font-size:14px;font-weight:500;pointer-events:none;animation:cu-in .5s cubic-bezier(.2,.8,.2,1) backwards}
+.pd-hint{position:absolute;right:64px;bottom:0;height:64px;box-sizing:border-box;padding-left:8px;display:flex;align-items:center;justify-content:center;gap:9px;font-size:14.5px;font-weight:500;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .14s ease}.pd-hint.on{opacity:1;transition:opacity .3s ease .5s}.pd-hint.on svg{animation:turn 1.8s ease-in-out 1.1s 2}
 .turn-cue svg{animation:turn 1.8s ease-in-out .6s 2}
 @keyframes turn{0%,100%{transform:rotate(0)}40%,60%{transform:rotate(-90deg)}}
-html[data-lock] .turn-cue,body.menu-open .turn-cue{display:none}
+html[data-lock] .turn-cue{display:none}:is(body.menu-open .turn-cue,.turn-cue.off){opacity:0;transition:opacity .16s ease}
 
 /* ── phones: the joystick ── */
-.joystick{position:absolute;left:16px;bottom:calc(24px + var(--sb));pointer-events:auto;transition:opacity .3s ease .7s,transform .4s cubic-bezier(.2,.8,.2,1) .7s;animation:cu-fade .35s ease backwards}
+.joystick{position:absolute;left:16px;bottom:calc(24px + var(--sb));pointer-events:auto;transition:opacity .3s ease .8s,transform .4s cubic-bezier(.2,.8,.2,1) .8s;animation:cu-fade .35s ease backwards}
+.joystick.late{animation-delay:.8s}
+/* switching between joystick and buttons: the bar's own buttons cross over as it changes shape */
+.pd-nav{animation:mode-in .3s ease .4s backwards}.pd>.pd-menu{animation:mode-in .3s ease .12s backwards}.pd-go{animation:mode-in .25s ease .7s backwards}@keyframes mode-in{from{opacity:0}}
 .joy-base{width:108px;height:108px;border-radius:50%;display:grid;place-items:center;touch-action:none;-webkit-user-select:none;user-select:none}
 .joy-knob{width:42px;height:42px;border-radius:50%;background:var(--ink)}
-body.menu-open .joystick{opacity:0;transform:scale(.85);pointer-events:none;transition:opacity .22s ease,transform .26s ease}
+body.menu-open .joystick,.joystick.away{opacity:0;transform:scale(.85);pointer-events:none;transition:opacity .22s ease,transform .26s ease}
 /* (and while Nate's text box or his answer is up) */
 body:is(.nate-open,.nate-card) .joystick,body:has(.wk.is-explore.on) .joystick{opacity:0;transform:scale(.88);pointer-events:none;transition:opacity .15s ease,transform .15s ease}
 body.nate-hello-lock .joystick{opacity:.45;pointer-events:none;transition:opacity .25s ease}
 
-/* ── what you're standing at ── */
-.cue-at{position:absolute;left:0;right:0;bottom:76px;display:flex;justify-content:center;pointer-events:none;z-index:1}
-.cue-at.is-touch{top:calc(84px + var(--st));bottom:auto;padding:0 16px}
-.cue{position:relative;height:48px;border-radius:24px;overflow:hidden;will-change:transform;contain:layout style;text-align:left;pointer-events:auto;white-space:normal}
-.cue-at.is-touch .cue{width:100%}
-.cue:active:not(:disabled){transform:none}
-.cue-row{position:absolute;left:0;top:0;height:48px;width:max-content;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:0 16px 0 20px;white-space:nowrap}
-.cue-at.is-touch .cue-row,.cue.open .cue-row{width:100%}
-.cue-row b{font-weight:500}.cue-row span{flex:1 1 auto;font-size:13.5px;font-weight:400;color:var(--mid)}
-.chev{color:var(--mid);flex:none;transition:transform .4s var(--move)}.cue-at:not(.is-touch) .chev{transform:rotate(180deg)}
-.cue.open .chev{transform:rotate(180deg)}.cue-at:not(.is-touch) .cue.open .chev{transform:rotate(0)}
-.cue-more{position:absolute;left:0;top:48px;width:max-content;box-sizing:border-box;padding:0 20px 16px;font-size:13.5px;font-weight:400;line-height:28px;color:#3a3a3a;opacity:0;transform:translateY(-6px);transition:opacity .12s ease,transform .12s ease}
-.cue-at.is-touch .cue-more{width:100%;line-height:1.45;padding-bottom:14px;text-wrap:pretty}
-.cue.open .cue-more{opacity:1;transform:none;transition:opacity .4s ease .26s,transform .45s var(--settle) .26s}
-.cue-at:not(.is-touch) :is(.cue,.cue-row){height:44px}.cue-at:not(.is-touch) .cue-row{font-size:13.5px;padding:0 14px 0 18px}.cue-at:not(.is-touch) .cue-row span{font-size:12.5px}.cue-at:not(.is-touch) .cue-more{top:44px;padding:0 18px 12px;font-size:12.5px;line-height:26px}.cue-more .key{height:24px;min-width:24px;padding:0 7px}
-/* one thing above the bar at a time: a panel, the paper toss or Nate's box sends the cue away */
-body:has(.pm.open) .cue-at:not(.is-touch),body.toss-playing .cue-at,body.menu-open .cue-at{opacity:0!important;pointer-events:none;transition:opacity .2s ease}
+/* ── what you're standing at: Nate circles it and says how to open it (ui/Cues.jsx moves him) ── */
+.cue-at{position:absolute;left:0;right:0;bottom:76px;display:flex;justify-content:center;visibility:hidden;pointer-events:none}
+.cue-at.is-touch{top:calc(84px + var(--st));bottom:auto;justify-content:flex-start;padding:0 16px}
+.nc{position:absolute;inset:0;pointer-events:none}.nc>*{transition:opacity .2s ease}.nc-rings{position:absolute;inset:0;z-index:-1}
+.nc-ring{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;will-change:transform;fill:none;stroke:var(--nate);stroke-linecap:round;stroke-linejoin:round}
+.nc-line{stroke-width:3.2}.nc-glow{stroke-width:9;stroke-opacity:.2}.nc-ring.fade{animation:cu-fade .25s ease}
+.nc-body{position:absolute;left:0;top:0;width:0;height:0;z-index:1;visibility:hidden;will-change:transform}
+body.nate-cueing .nate-dot{opacity:0!important;transition:none}
+.nc-face.nc-face{position:absolute;left:6px;top:6px;width:32px;height:32px}.nc.is-touch .nc-face{width:36px;height:36px}
+/* (the circle the cue opens out of, and folds back into: quicker going than coming) */
+.cue{position:absolute;box-sizing:border-box;border-radius:24px;overflow:hidden;contain:layout style;text-align:left;pointer-events:none;transition:width .15s cubic-bezier(.4,0,.6,1),left .15s cubic-bezier(.4,0,.6,1),height .15s cubic-bezier(.4,0,.6,1)}
+.cue.on{pointer-events:auto;transition:width .46s var(--move),left .46s var(--move),height .46s var(--move)}
+.cue-row.cue-row{position:absolute;left:0;top:0;height:44px;width:max-content;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:0 14px 0 48px;white-space:nowrap;font-size:13.5px;text-align:left;opacity:0;transition:opacity .08s ease}
+.cue.on .cue-row{opacity:1;transition:opacity .26s ease .2s}.cue.open .cue-row{width:100%}.cue-row:active:not(:disabled){transform:none}
+.cue-row b{font-weight:500}.cue-row span{flex:1 1 auto;font-size:12.5px;font-weight:400;color:var(--mid)}
+.chev{color:var(--mid);flex:none;transition:transform .4s var(--move)}.cue.open .chev{transform:rotate(180deg)}
+.cue-more{position:absolute;left:0;top:44px;width:max-content;box-sizing:border-box;padding:0 20px 14px 48px;font-size:12.5px;line-height:26px;color:#3a3a3a;white-space:nowrap;opacity:0;transform:translateY(-6px);transition:opacity .1s ease,transform .12s ease}
+.cue.open .cue-more{opacity:1;transform:none;transition:opacity .4s ease .22s,transform .45s var(--settle) .22s}.cue-more .key{height:24px;min-width:24px;padding:0 7px}
+.cue-ask.cue-ask{display:block;height:34px;margin-top:8px;padding:0 15px;border-radius:999px;background:var(--ink);color:#fff;font-size:12.5px}
+.nc.is-touch .cue-row{height:48px;width:100%;font-size:15px;padding:0 16px 0 52px}.nc.is-touch .cue-row span{font-size:13.5px}
+.nc.is-touch .cue-more{top:48px;width:calc(100vw - 32px);padding:0 18px 16px 52px;font-size:13.5px;line-height:1.45;white-space:normal;text-wrap:pretty}.nc.is-touch .cue-ask{height:44px;margin-top:12px;padding:0 18px;font-size:14px}
+/* one thing above the bar at a time: an open panel or menu sends it all away, and it's still there after */
+body:has(.pm.open) .nc>*,body.menu-open .nc>*{opacity:0;transition:opacity .14s ease}
 body:has(.pm.open) .cue,body.menu-open .cue{pointer-events:none}
 
 /* ── the walkthrough ── */
@@ -257,7 +267,7 @@ body:has(.pm.open[data-panel=help],.pd.open .in-help) .wk.on{opacity:0}
 .wk.is-touch .wk-foot{margin-top:22px}.wk.is-touch .wk-start{padding:0 18px}
 :is(.wk,.wk-mode) .in{animation:in .5s var(--settle) both;animation-delay:calc(.1s + var(--i)*.07s)}
 @keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.wk-mode{position:absolute;left:16px;right:16px;top:calc(84px + var(--st));border-radius:28px;padding:20px;text-align:center;pointer-events:auto;z-index:2}
+.wk-mode{position:absolute;left:16px;right:16px;top:0;bottom:0;height:max-content;margin:auto 0;border-radius:28px;padding:20px;text-align:center;pointer-events:auto;z-index:2}
 .wk-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
 .wk-opts .bt{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px 11px;border-radius:16px;background:var(--soft);white-space:normal}.wk-opts b{margin-top:7px;font-size:13.5px;font-weight:500}.wk-opts small{font-size:11.5px;font-weight:400;color:var(--mid)}
 .wk-opts .wk-joy{background:#fff}
@@ -317,7 +327,9 @@ body:has(.pm.open[data-panel=help],.pd.open .in-help) .wk.on{opacity:0}
 .mc.is-touch .music-go{height:28px;padding:0 10px;border-radius:999px;background:var(--soft)}
 .mc.is-touch .mc-foot{padding:0 8px 0 18px}
 .music-overlay>.mc:not(.is-touch){position:absolute;right:8%;bottom:22px}
-body.menu-open .mc.is-touch{opacity:0;pointer-events:none;transition:opacity .2s ease}
+.pd-slot .cu-name small i{font-style:normal;font-weight:600;color:var(--ink)}.pd-slot .cu-ic+.cu-name{padding-left:6px}
+.pd-slot .mc-now{padding-left:8px}.pd-slot .mc-now small{font-size:12px}
+.mc.in-bar.in-bar{position:static;max-height:none;min-height:0;flex:0 1 auto;border-radius:0;animation:none;will-change:auto;contain:none;border-bottom:1px solid rgba(0,0,0,.07)}
 .eq{display:inline-flex;align-items:flex-end;gap:2px;height:14px}.eq i{width:3px;height:100%;border-radius:2px;background:var(--green);transform-origin:bottom;transform:scaleY(var(--l0,.4));transition:transform .08s linear}.eq i:nth-child(2){transform:scaleY(var(--l1,.8))}.eq i:nth-child(3){transform:scaleY(var(--l2,.5))}
 
 /* ── one certificate up close: its card ── */
@@ -349,6 +361,6 @@ body.toss-aiming .nate-dot{display:none}
 .nate-ask .bt{height:44px;padding:0 20px;border-radius:999px;background:var(--soft);pointer-events:auto}.nate-ask .bt+.bt{background:var(--ink);color:#fff}
 
 @media (prefers-reduced-motion:reduce){
-  .lk,.pm,.pd,.oth,.cue,.cue-more,.wk,.joystick{transition-duration:.01s!important;transition-delay:0s!important}
+  .lk,.pm,.pd,.oth,.cue,.cue-row,.cue-more,.wk,.joystick{transition-duration:.01s!important;transition-delay:0s!important}
   :is(.wk,.wk-mode) .in,.sweep,.wk-keys .key,.wk-mouse i,.wk-swipe i,.wk-joy i,.wk-tabs i,.pd.open .sw .lk.lk.lk,.turn-cue svg,.pd-slot>*,.teach::after{animation:none!important}
 }

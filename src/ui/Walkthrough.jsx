@@ -84,6 +84,7 @@ export function WalkCard({ step, onDone, onStart, moveMode, mini = false }) {
   if (!s) return null
   const explore = s === 'explore', order = ORDER[buttons ? 'buttons' : 'walk'], n = order.indexOf(s) + 1, total = mini ? (buttons ? 2 : 1) : 5
   const w = touch ? W - (explore ? 24 : 32) : explore ? Math.min(760, W - 32) : 340, h = size.h
+  // laptop: the middle of the screen; phones: under the name, clear of the thumbs. The last one takes the bar's place
   const top = explore ? H - (touch ? 24 : 22) - h : touch ? 84 : Math.round((H - h) / 2)
   const [title, sub, vis] = explore ? [] : content(s, { touch, buttons, closing })
   const glide = live && step ? `height .45s ${EASE}, width .45s ${EASE}, left .45s ${EASE}, top .45s ${EASE}, ` : ''

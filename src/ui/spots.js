@@ -1,4 +1,4 @@
-// The places in the room: what each one is called, the object it is, and the words its cue uses.
+// The places in the room: what each one is called, the object it is, and the words its cue uses (Nate says them).
 export const SPOTS = [
   { id: 'projects', label: 'Projects', object: 'Computer', opens: 'Projects & Certifications' },
   { id: 'about', label: 'About me', bar: 'About', object: 'Books', opens: 'About me' },
@@ -16,13 +16,12 @@ export const ALL_SPOTS = [...SPOTS, FUN_SPOTS[1], FUN_SPOTS[0], FUN_SPOTS[2]]
 export const barName = (s) => s.bar || s.label
 
 export const CUES = {
-  about: { name: 'The books', it: 'the books', does: 'read about me' },
-  projects: { name: 'The computer', it: 'the computer', does: 'see my projects' },
-  resume: { name: 'The files', it: 'the files', does: 'view my résumé' },
-  music: { name: 'The speaker', it: 'the speaker', does: 'hear my song picks' },
-  achievements: { name: 'The certificates', it: 'the certificates', does: 'view my achievements' },
-  contact: { name: 'The phone', it: 'the phone', does: 'get in touch' },
-  pets: { name: 'Rio & Bruno', it: 'the dogs', does: 'pet them' },
-  photos: { name: 'The camera', it: 'the camera', does: 'see through my lens' },
+  about: { name: 'The books', it: 'the books', nate: 'read about Sameer' },
+  projects: { name: 'The computer', it: 'the computer', nate: 'see his projects' },
+  resume: { name: 'The files', it: 'the files', nate: 'view his résumé' },
+  music: { name: 'The speaker', it: 'the speaker', nate: 'hear his song picks' },
+  achievements: { name: 'The certificates', it: 'the certificates', nate: 'see what he’s won' },
+  contact: { name: 'The phone', it: 'the phone', nate: 'get in touch with him' },
+  pets: { name: 'Rio & Bruno', it: 'the dogs', nate: 'pet them' },
+  photos: { name: 'The camera', it: 'the camera', nate: 'see through his lens' },
 }
-export const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)

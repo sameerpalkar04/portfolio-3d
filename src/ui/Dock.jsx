@@ -1,12 +1,12 @@
 // The bar along the bottom. Laptop: separate pills; click one and the others step away while it widens, grows
 // and becomes its panel. Phones: one bar (joystick: Interact and the menu; buttons: Work, Life, Settings, Help)
 // that grows into its panel the same way, and becomes the close-up's bar when something is open.
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BarCtx, EASE, isTouch, useSize, useView } from './hooks'
 import { ALL_SPOTS, FUN_SPOTS, SPOTS, barName } from './spots'
 import { HelpContent, PlacesContent, SettingsContent } from './panels'
-import { Back, Burger, Cross, SunMoon } from './icons'
+import { Back, Burger, Cross, SunMoon, Rotate } from './icons'
 
 const fire = (name, detail) => window.dispatchEvent(new CustomEvent(name, { detail }))
 
@@ -131,7 +131,7 @@ function Shell({ id, label, aria, title, w, off, body, x, width, open, hid, clos
 const TABS = { joystick: [['work', 'Work'], ['life', 'Life'], ['help', 'Instructions'], ['set', 'Settings']], buttons: [['work', 'Work'], ['life', 'Life'], ['set', 'Settings'], ['help', 'Help']] }
 
 export function PhoneDock(p) {
-  const { interacting, onBack, onOpen, locked, spotsLocked = locked, workLocked = spotsLocked, playLocked = spotsLocked, teach, buttonsMode, moveMode, onMoveMode, hidden, hint, ownBack, corner, setSlot, setMenu } = p
+  const { interacting, onBack, onOpen, locked, spotsLocked = locked, workLocked = spotsLocked, playLocked = spotsLocked, teach, buttonsMode, moveMode, onMoveMode, hidden, hint, ownBack, corner, turnHint, songs, landed, setSlot, setTop } = p
   const { W: vw, H: vh } = useView()
   const d = useDock(p), { panel, setPanel, hotspot } = d
   const here = locked || d.goingTo || interacting ? null : ALL_SPOTS.find((s) => s.id === hotspot)
@@ -141,22 +141,32 @@ export function PhoneDock(p) {
   useLayoutEffect(() => { if (open) setFresh(!was.current || was.current === open); was.current = open }, [open])
   const [ref, size] = useSize(), last = useRef('work'); if (open) last.current = open
   const tab = open || last.current
-  useEffect(() => { setMenu?.(() => () => setPanel('work')) }, [setMenu, setPanel])
-  // phone: while the menu is open, the close-up's corner controls and the joystick step aside
+  // while the menu is open, the close-up's corner controls and the joystick step aside
   useEffect(() => { document.body.classList.toggle('menu-open', !!open); return () => document.body.classList.remove('menu-open') }, [open])
-  const close = interacting, leaving = useJustClosed(close, OUT), late = useJustClosed(close, 900), own = useKept(close, ownBack), wasCorner = useKept(close, corner)
+  // a close-up's controls go in the bar, which widens for them; the camera and the computer have theirs in the corners,
+  // so there the bar just lets go of Interact and its menu button stays exactly where it is
+  const cueOn = interacting && turnHint && !buttonsMode // the camera and the computer: "Rotate to enlarge", beside the menu button
+  const close = interacting && !corner, leaving = useJustClosed(close, OUT), offSide = useJustClosed(interacting && corner, 900), late = useJustClosed(close, 900) || (offSide && !interacting), own = useKept(close, ownBack)
+  const [topRef, top] = useSize(), topEl = useCallback((el) => { topRef(el); setTop?.(el) }, [topRef, setTop])
+  const grown = close && songs && landed ? top.h : 0 // the speaker: the songs, above its controls
+  const wide = useKept(!!open || close || cueOn || !closing, close || cueOn) // opened from (or closing back to) a bar that's wide already
+  // tapped again while it was still on its way: it turns round from wherever it is, in one move, with no waiting
+  const turn = useRef({ open: false, at: 0, mid: false }), T = turn.current
+  if (!!open !== T.open) { const t = performance.now(); T.mid = t - T.at < 1050; T.open = !!open; T.at = t }
+  const oneMove = wide || T.mid
   const frame = open ? 'open' : close ? 'close' : 'room'
-  const head = buttonsMode ? 64 : 56 // the row that stays at the bottom while a panel is open
-  const h = open ? Math.min(size.h + head, vh - 40) : close ? 60 : buttonsMode ? 64 : 56
-  const w = open ? (buttonsMode ? vw - 24 : Math.min(358, vw - 32)) : close ? vw - 24 : buttonsMode ? vw - 56 : here ? 162 : 56
-  const right = open ? (buttonsMode ? 12 : 16) : close ? 12 : buttonsMode ? 28 : 16
-  const transition = open
-    ? !fresh ? `height .5s ${EASE}`
+  const head = 64, foot = 64 // the row that stays at the bottom while something is open: always the bar's own height
+  const h = open ? Math.min(size.h + head, vh - 40) : close ? foot + grown : 64
+  const w = open ? (buttonsMode ? vw - 24 : Math.min(358, vw - 32)) : close ? vw - (buttonsMode ? 24 : 32) : buttonsMode ? vw - 56 : here ? 178 : cueOn ? vw - 104 : 64
+  const right = open ? (buttonsMode ? 12 : 16) : close ? (buttonsMode ? 12 : 16) : buttonsMode ? 28 : 16
+  const all = (t) => ['right', 'width', 'height', 'border-radius'].map((k) => `${k} ${t}`).join(', ')
+  const transition = oneMove && (open || closing) && fresh ? `${all(T.mid ? `.46s cubic-bezier(.3,.7,.2,1)` : `.52s ${EASE} .1s`)}, opacity .2s ease`
+    : open ? !fresh ? `height .5s ${EASE}`
       : buttonsMode ? `right .3s ${EASE}, width .3s ${EASE}, height .5s ${EASE} .22s, border-radius .5s ${EASE} .22s, opacity .2s ease`
       : `right .38s ${EASE} .24s, width .38s ${EASE} .24s, height .55s ${EASE} .52s, border-radius .55s ${EASE} .52s, opacity .2s ease`
     : closing ? (buttonsMode ? `height .4s ${EASE}, border-radius .4s ${EASE}, right .3s ${EASE} .3s, width .3s ${EASE} .3s, opacity .2s ease .5s`
       : `height .4s ${EASE} .1s, border-radius .4s ${EASE} .1s, right .32s ${EASE} .42s, width .32s ${EASE} .42s, opacity .2s ease .6s`)
-    : ['right', 'width', 'height', 'border-radius'].map((k) => `${k} .42s ${EASE}${close || late ? ' .18s' : ''}`).join(', ') + ', opacity .25s ease'
+    : `${all(`${grown ? '.56s' : '.42s'} ${EASE}${close || late || cueOn ? ' .18s' : ''}`)}, opacity .25s ease${buttonsMode && late ? ' .3s' : ''}`
   const off = { work: workLocked, life: playLocked, set: locked && teach !== 'set', help: false }
   const group = locked ? null : SPOTS.some((s) => s.id === hotspot) ? 'work' : FUN_SPOTS.some((s) => s.id === hotspot) ? 'life' : null
   const list = tab === 'life' ? FUN_SPOTS : SPOTS
@@ -164,23 +174,25 @@ export function PhoneDock(p) {
   const body = tab === 'set' ? <SettingsContent {...p} controls from={1} onMoveMode={(m) => { setPanel(null); onMoveMode?.(m) }}/>
     : tab === 'help' ? <HelpContent touch moveMode={moveMode} from={1}/>
     : <PlacesContent list={list} here={locked ? null : hotspot} preview={!!teach || spotsLocked} from={1} onGo={d.onGo}/>
-  const gone = hidden || (corner && close && !open)
+  const gone = hidden || (buttonsMode && corner && !open)
   return <>
-    {buttonsMode && <button className={`bt pd-go${here && !open && !hidden ? '' : ' hid'}${late ? ' late' : ''}`} inert={!here || !!open} onClick={onOpen}>INTERACT →</button>}
-    <div ref={d.root} className={`surf pd is-${frame} ${buttonsMode ? 'is-buttons' : 'is-joystick'}${open ? ' open' : ''}${fresh ? '' : ' switched'}${gone ? ' gone' : ''}${hint && !open && !buttonsMode ? ' hi' : ''}`} inert={gone} data-h={h}
-      style={{ width: w, height: h, right, borderRadius: open ? 28 : h / 2, transition }}>
+    {buttonsMode && <button className={`bt pd-go${here && !open && !hidden ? '' : ' hid'}${late || closing ? ' late' : ''}`} inert={!here || !!open} onClick={onOpen}>INTERACT →</button>}
+    <div ref={d.root} className={`surf pd is-${frame} ${buttonsMode ? 'is-buttons' : 'is-joystick'}${open ? ' open' : ''}${oneMove ? ' wide' : ''}${fresh ? '' : ' switched'}${gone ? ' gone' : ''}${hint && !open && !buttonsMode ? ' hi' : ''}`} inert={gone} data-h={h}
+      style={{ width: w, height: h, right, borderRadius: open || grown ? 28 : h / 2, transition }}>
       <div className="pn" inert={!open} role="dialog" aria-label={TABS[buttonsMode ? 'buttons' : 'joystick'].find((t) => t[0] === tab)[1]} style={{ width: buttonsMode ? vw - 24 : Math.min(358, vw - 32), bottom: head }}>
         <div ref={ref} className={`pn-in in-${tab}`}>
           {!buttonsMode && <div className="lk pd-tabs" style={{ '--i': 0 }}>{TABS.joystick.map(([id, label]) => <button key={id} className={`bt${tab === id ? '' : ' dim'}`} aria-current={tab === id || undefined} disabled={locked} onClick={() => setPanel(id)}>{label}</button>)}</div>}
           <div key={tab} className="sw">{body}</div>
         </div>
       </div>
-      {(close || (leaving && !wasCorner)) && <div className={`pd-close${leaving ? ' leaving' : ''}`} inert={!!open || leaving}><div className="pd-slot" ref={setSlot}/>{!own && <button className="bt pd-back" onClick={onBack}>Back</button>}</div>}
+      {(close || leaving) && <div ref={topEl} className={`pd-top${leaving ? ' leaving' : ''}${grown ? ' on' : ''}`} inert={!!open || !grown} style={{ width: vw - (buttonsMode ? 24 : 32), bottom: foot, maxHeight: Math.round(vh * .56) - foot }}/>}
+      {(close || leaving) && <div className={`pd-close${leaving ? ' leaving' : ''}`} inert={!!open || leaving}><div className="pd-slot" ref={setSlot}/>{!own && <button className="bt pd-back" onClick={onBack}>Back</button>}</div>}
       {buttonsMode
         ? <nav className={`pd-nav${close && !open ? ' away' : ''}${late ? ' late' : ''}`} inert={close && !open} aria-label="Controls">{TABS.buttons.map(([id, label]) => <button key={id} className={`bt${open ? (open === id ? '' : ' dim') : group && group !== id ? ' dim' : ''}${teach === id ? ' teach' : ''}${hint && id === 'help' ? ' hint' : ''}`} disabled={off[id]} aria-expanded={open === id} onClick={() => setPanel(open === id ? null : id)}>{label}</button>)}</nav>
         : <>
-            <button className={`bt pd-interact${here ? '' : ' off'}${late ? ' late' : ''}`} inert={!here || !!open} onClick={onOpen}>Interact</button>
-            <button className="bt pd-menu" disabled={locked} onClick={() => setPanel(open ? null : 'work')} aria-expanded={!!open} aria-label={open ? 'Close menu' : 'Open menu'}><Burger className="h"/><Cross className="c"/></button>
+            <div className={`pd-hint${cueOn && !open ? ' on' : ''}`} style={{ width: vw - 168 }} aria-hidden={!cueOn}><Rotate size={19}/>Rotate to enlarge</div>
+            <button className={`bt pd-interact${here ? '' : ' off'}${late || closing ? ' late' : ''}`} inert={!here || !!open} onClick={onOpen}>Interact</button>
+            <button className="bt pd-menu" disabled={locked} onClick={() => setPanel(open ? null : 'work')} aria-expanded={!!open} aria-label={open ? 'Close menu' : 'Open menu'}><Burger className="h" size={26}/><Cross className="c" size={24}/></button>
           </>}
     </div>
   </>
@@ -204,8 +216,7 @@ export const Count = ({ n, of }) => <span className="cu-count">{n}<i> / {of}</i>
 export function CornerBar({ children }) {
   const bar = useContext(BarCtx), { W: vw, H: vh } = useView()
   return <div className="cu-corner" style={{ width: vh, height: vw, left: (vw - vh) / 2, top: (vh - vw) / 2 }}>
-    <div className="cu-tr">{bar?.onMenu && <button className="bt pd-menu" onClick={bar.onMenu} aria-label="Open menu"><Burger className="h"/></button>}
-      {bar && <button className="bt pd-back" onClick={bar.onBack}><Back size={16}/>Back</button>}</div>
+    <div className={`cu-tr${bar?.joystick ? ' is-joy' : ''}`}>{bar && <button className="bt pd-back" onClick={bar.onBack}><Back size={18}/>Back</button>}</div>
     <div className="cu-br">{children}</div>
   </div>
 }
