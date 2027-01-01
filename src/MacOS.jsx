@@ -488,12 +488,14 @@ const SKETCH_STEPS = [
   ['Learning from his drawings', 'Watching him work on CAD drawings showed me how things get planned before they’re built.'],
   ['Into software', 'That curiosity about how things work is what led me to software development.'],
 ]
+// laptop: a click picks a thing, a double click opens it (Enter too), like a real Mac; phones: one tap opens it
+const opens = (open, pick) => ({ onClick: (e) => { pick?.(); if (touch() || e.detail === 0) open() }, onDoubleClick: () => { if (!touch()) open() } })
 function Sketchbook({ onShot, album = null, setAlbum }) {
   const m = MODELS.find((x) => x.id === album)
   const img = (mm, f, thumb) => `/3d/${mm.id}/${f}${thumb ? '-thumb' : ''}.webp?v=2${mm.v || ''}`
-  const top = useRef(null)
-  useEffect(() => { top.current?.scrollTo({ top: 0 }) }, [album])
-  const card = (x, i) => <button key={x.id} className="pcard sb-card" style={{ order: 2 + i }} onClick={() => setAlbum(x.id)}>
+  const top = useRef(null), [sel, setSel] = useState(null)
+  useEffect(() => { top.current?.scrollTo({ top: 0 }); setSel(null) }, [album])
+  const card = (x, i) => <button key={x.id} className={`pcard sb-card${sel === x.id ? ' sel' : ''}`} style={{ order: 2 + i }} {...opens(() => setAlbum(x.id), () => setSel(x.id))}>
             <span className="pcard-art"><img src={img(x, x.shots[0][0], true)} alt="" loading="lazy" draggable="false"/></span>
             <span className="pcard-body">
               <span className="pcard-kicker">{x.kind || 'Architecture'} · {x.shots.length} renders</span>
@@ -533,7 +535,7 @@ function Sketchbook({ onShot, album = null, setAlbum }) {
           <p>{m.about}</p>
         </header>
         <div className="sb-shots">
-          {m.shots.map(([f, cap], j) => <button key={f} className={`sb-shot${j === 0 ? ' hero' : ''}`} onClick={() => onShot(m, j)}>
+          {m.shots.map(([f, cap], j) => <button key={f} className={`sb-shot${j === 0 ? ' hero' : ''}${sel === f ? ' sel' : ''}`} {...opens(() => onShot(m, j), () => setSel(f))}>
             <span className="sb-shot-art"><img src={img(m, f, j !== 0)} alt={`${m.name}: ${cap}`} loading={j ? 'lazy' : undefined} draggable="false"/></span>
             <span className="sb-shot-cap"><b>{cap}</b></span>
           </button>)}

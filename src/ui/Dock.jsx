@@ -57,6 +57,11 @@ function useSettled(on, ms = 1150) {
 
 const H = 44, FOOT = 56, W = { set: 44, help: 96, life: 52, work: 56, places: 388, go: 118 }, GAP = 8 // the pills' height, a panel's bottom row, and the pills' widths
 
+// where a card of this width ends up when it's the end of the row (or above it, when the two don't fit side by side)
+// (`nudge`: with the certificates' card the whole row sits a little to the right, as far as there's room)
+const nudgeBy = (vw, total) => Math.max(0, Math.min(48, (vw - 32 - total) / 2))
+export const cardSpot = (vw, w) => { const row = (vw < 760 ? W.work : W.places) + W.set + W.help + W.life + 3 * GAP, all = row + GAP + w, stack = all > vw - 32; return { stack, left: stack ? (vw - w) / 2 : (vw - all) / 2 + row + GAP + nudgeBy(vw, all) } }
+
 export function LaptopDock(p) {
   const { interacting, onBack, onOpen, locked, spotsLocked = locked, preview, hidden, hint, ownBack, setSlot } = p
   const { W: vw, H: vh } = useView()
@@ -72,7 +77,7 @@ export function LaptopDock(p) {
   const row = ['set', 'help', 'life', fold ? 'work' : 'places'], baseW = row.reduce((t, k) => t + W[k] + GAP, -GAP)
   // a close-up's own controls sit at the end of the row, or above it when the window is too narrow for both
   const stack = interacting && baseW + GAP + tailW > vw - 32
-  let x = -(stack ? baseW : baseW + GAP + tailW) / 2
+  let x = -(stack ? baseW : baseW + GAP + tailW) / 2 + (p.nudge && interacting && !stack ? nudgeBy(vw, baseW + GAP + tailW) : 0)
   const at = {}; row.forEach((k) => { at[k] = x; x += W[k] + GAP }); const tailX = stack ? -tailW / 2 : x
   const goX = (baseW + GAP - W.go) / 2 // INTERACT's place at the end of the row, in the room
   const leaving = useJustClosed(interacting, OUT), settled = useSettled(interacting) && interacting
@@ -131,7 +136,7 @@ function Shell({ id, label, aria, title, w, off, body, x, width, open, hid, clos
 const TABS = { joystick: [['work', 'Work'], ['life', 'Life'], ['help', 'Instructions'], ['set', 'Settings']], buttons: [['work', 'Work'], ['life', 'Life'], ['set', 'Settings'], ['help', 'Help']] }
 
 export function PhoneDock(p) {
-  const { interacting, onBack, onOpen, locked, spotsLocked = locked, workLocked = spotsLocked, playLocked = spotsLocked, teach, buttonsMode, moveMode, onMoveMode, hidden, hint, ownBack, corner, turnHint, songs, landed, setSlot, setTop } = p
+  const { interacting, onBack, onOpen, locked, spotsLocked = locked, workLocked = spotsLocked, playLocked = spotsLocked, teach, buttonsMode, moveMode, onMoveMode, hidden, hint, ownBack, corner, turnHint, songs, tall, landed, setSlot, setTop } = p
   const { W: vw, H: vh } = useView()
   const d = useDock(p), { panel, setPanel, hotspot } = d
   const here = locked || d.goingTo || interacting ? null : ALL_SPOTS.find((s) => s.id === hotspot)
@@ -185,7 +190,7 @@ export function PhoneDock(p) {
           <div key={tab} className="sw">{body}</div>
         </div>
       </div>
-      {(close || leaving) && <div ref={topEl} className={`pd-top${leaving ? ' leaving' : ''}${grown ? ' on' : ''}`} inert={!!open || !grown} style={{ width: vw - (buttonsMode ? 24 : 32), bottom: foot, maxHeight: Math.round(vh * .56) - foot }}/>}
+      {(close || leaving) && <div ref={topEl} className={`pd-top${leaving ? ' leaving' : ''}${grown ? ' on' : ''}`} inert={!!open || !grown} style={{ width: vw - (buttonsMode ? 24 : 32), bottom: foot, maxHeight: tall ? 'none' : Math.round(vh * .56) - foot }}/>}
       {(close || leaving) && <div className={`pd-close${leaving ? ' leaving' : ''}`} inert={!!open || leaving}><div className="pd-slot" ref={setSlot}/>{!own && <button className="bt pd-back" onClick={onBack}>Back</button>}</div>}
       {buttonsMode
         ? <nav className={`pd-nav${close && !open ? ' away' : ''}${late ? ' late' : ''}`} inert={close && !open} aria-label="Controls">{TABS.buttons.map(([id, label]) => <button key={id} className={`bt${open ? (open === id ? '' : ' dim') : group && group !== id ? ' dim' : ''}${teach === id ? ' teach' : ''}${hint && id === 'help' ? ' hint' : ''}`} disabled={off[id]} aria-expanded={open === id} onClick={() => setPanel(open === id ? null : id)}>{label}</button>)}</nav>

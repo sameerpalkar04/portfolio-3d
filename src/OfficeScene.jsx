@@ -98,6 +98,30 @@ function createScene(canvas, handlers) {
   // Performance: lights that are switched off (intensity 0) are left out of the shaders until they come on,
   // and while the camera is moving the room is drawn at a lighter resolution, back to full sharpness on stopping
   let dynLights = [], drawPR = pixelRatio, lastMove = 0
+  // Which lights count changes every material's shader, and building a new set of shaders freezes the page (on a phone,
+  // for a good while: that was the lag in the time slider, as lamps came on one after another). So while the light is
+  // changing every lamp counts (that set is built behind the loading screen), and once it has settled the set without
+  // the lamps that are off is built in the background, a little per frame, and swapped in when it's ready.
+  let timeUntil = 0, litKey = '', building = null
+  const litReady = new Set()
+  const setLit = (key) => dynLights.forEach((l, i) => { l.visible = key[i] === '1' })
+  const lightSets = (now, changing) => {
+    const key = dynLights.map((l) => (changing || l.intensity > .001 ? '1' : '0')).join('')
+    if (window.__loaderUp) litReady.add(key) // (behind the loading screen: just draw it)
+    if (key === litKey) { building = null; return }
+    if (litReady.has(key) || !dynLights.length) { litKey = key; building = null; setLit(key); return }
+    if (!building || building.key !== key) {
+      const seen = new Set(), todo = []
+      scene.traverse((o) => { if (!o.material || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; const ms = [].concat(o.material); if (ms.some((m) => !seen.has(m))) { ms.forEach((m) => seen.add(m)); todo.push(o) } })
+      building = { key, todo, programs: [] }
+    }
+    const b = building
+    if (b.todo.length) {
+      const had = new Set(renderer.info.programs), t0 = performance.now(); setLit(key)
+      try { while (b.todo.length && performance.now() - t0 < 3) { const o = b.todo.pop(), kids = o.children; o.children = []; renderer.compile(o, camera, scene); o.children = kids } } catch { b.todo = [] }
+      setLit(litKey); renderer.info.programs.forEach((p) => { if (!had.has(p)) b.programs.push(p) })
+    } else if (b.programs.every((p) => p.isReady())) { litReady.add(key); litKey = key; building = null; setLit(key) }
+  }
   let camLanded = false // a close-up's camera move has finished (the UI waits for this before showing its controls)
   const scene = new THREE.Scene(), dayColor = new THREE.Color('#9ec7e2'), nightColor = new THREE.Color('#050b18')
   scene.background = nightColor.clone(); scene.fog = new THREE.Fog(dayColor, 48, 120)
@@ -1196,8 +1220,25 @@ function createScene(canvas, handlers) {
     const back=new THREE.Raycaster(center.clone().addScaledVector(n,.05),n,0,10).intersectObject(model,true).find((x)=>x.object.visible)
     const maxDist=back?Math.max(.3,back.distance+.05-.25):2
     const phone=window.matchMedia?.('(pointer: coarse)').matches&&H>W
+    // full screen: the certificate itself, as big as it goes above the bar (an upright phone: turned sideways, like
+    // the computer and the photos, so its long side runs down the phone)
+    if(certFull){
+      const {width:aw,height:ah}=f.userData.art.geometry.parameters, top=phone?22:24, bottom=phone?104:88
+      const along=phone?aw:ah, across=phone?ah:aw; let k=t, d=Math.max((along/2)/(k*(H-top-bottom)/H),(across/2)/(k*aspect*.95))
+      if(d>maxDist){k*=d/maxDist;d=maxDist}
+      const u=phone?right.clone().negate():up, p=center.clone().addScaledVector(n,d).addScaledVector(u,-((bottom-top)/H)*k*d)
+      tmpM.lookAt(p,p.clone().sub(n),u)
+      return {pos:p,quat:new THREE.Quaternion().setFromRotationMatrix(tmpM),fov:THREE.MathUtils.radToDeg(2*Math.atan(k)),id:'cert:'+id}
+    }
+    if(!phone&&certArea){
+      const {l,t:tp,r,b}=certArea, hh=fh+(ACHIEVEMENTS.find((a)=>a.id===id)?.kind==='win'?.033:0) // (the wins have a brass plate underneath)
+      const d=Math.min(maxDist,Math.max((fw/2)/(t*aspect*(r-l)/W),(hh/2)/(t*(b-tp)/H))*1.06)
+      const p=center.clone().addScaledVector(n,d).addScaledVector(up,-(hh-fh)/2).addScaledVector(right,-((l+r)/W-1)*t*aspect*d).addScaledVector(up,-(1-(tp+b)/H)*t*d)
+      tmpM.lookAt(p,p.clone().sub(n),up)
+      return {pos:p,quat:new THREE.Quaternion().setFromRotationMatrix(tmpM),fov,id:'cert:'+id}
+    }
     // where the frame's centre goes on screen (NDC) and how much of the screen it may fill
-    const nx=phone?0:-.395, ny=phone?1-2*(24+(W*.9*fh/fw)/2)/H:((100-24)/2)/(H/2)
+    const nx=phone?0:-.395, ny=phone?1-2*Math.max((certPad?14:24)+(W*.9*fh/fw)/2,certPad?(H-certPad)/2:0)/H:((100-24)/2)/(H/2)
     let tt=t, dist=phone?(fw/2)/(tt*aspect*.9):Math.max((fw/2)/(tt*aspect*.54),(fh/2)/(tt*.8))
     // phone: the frame itself fills the width (its details card goes below); with no room to back off
     // that far from the wall, a longer lens instead
@@ -1208,17 +1249,24 @@ function createScene(canvas, handlers) {
   }
   // glide from wherever the camera is now to another view (keeping the walking fov to return to);
   // `chain` follows straight after (the "next certificate" move: out to the wall, then in to the next)
-  const refocus=(to,chain=null,pan=false)=>{
+  const refocus=(to,chain=null,pan=false,soft=false)=>{
     if(!to)return
-    focus={phase:'in',t:0,from:{pos:camera.position.clone(),quat:camera.quaternion.clone(),fov:camera.fov},to,chain,pan,savedFov:focus?.savedFov??camera.fov}
+    focus={phase:'in',t:0,from:{pos:camera.position.clone(),quat:camera.quaternion.clone(),fov:camera.fov},to,chain,pan,soft,savedFov:focus?.savedFov??camera.fov}
   }
   let bookSide=-1 // phones: which page of the open book is on screen
   // the pull-back between two certificates: the whole wall
   const wallBackView=()=>wallView()
   let certSel=null
+  // `certPad`: how much of an upright phone its card takes at the bottom (the certificate sits in the middle of the rest)
+  let certFull=false, certPad=0, certArea=null // (laptop: the part of the screen its card leaves free)
+  const reframeCert=()=>{
+    if(!certSel||!focus)return
+    if(focus.t<1||focus.chain){ if(focus.to.id==='cert:'+certSel)focus.to=certView(certSel); else if(focus.chain)focus.chain=certView(certSel); return }
+    refocus(certView(certSel),null,false,true)
+  }
   const certIds=()=>ACHIEVEMENTS.map((a)=>a.id).filter((id)=>certFrame(id))
   const openCert=(id)=>{ if(certSel===id)return; certSel=id; refocus(certView(id)); handlers.onCert?.(id) }
-  const backToWall=()=>{ if(!certSel)return; const f=certFrame(certSel); if(f)wallPan=f.position.x; certSel=null; refocus(wallView()); handlers.onCert?.(null) }
+  const backToWall=()=>{ if(!certSel)return; const f=certFrame(certSel); if(f)wallPan=f.position.x; certSel=null; certFull=false; refocus(wallView()); handlers.onCert?.(null) }
   // Next goes round the same group: the hackathon wins, or the certificates of recognition
   const nextCert=(step=1)=>{
     const kind=(id)=>ACHIEVEMENTS.find((a)=>a.id===id)?.kind||'win'
@@ -1228,6 +1276,8 @@ function createScene(canvas, handlers) {
     if(!certSel){openCert(j);return}
     certSel=j; refocus(wallBackView(),certView(j)); handlers.onCert?.(j)
   }
+  // straight to a given one, by way of the wall
+  const hopCert=(id)=>{ if(!certSel){openCert(id);return} if(certSel===id||!certFrame(id))return; certSel=id; refocus(wallBackView(),certView(id)); handlers.onCert?.(id) }
   // laptop: what the bar takes at the bottom (two rows of it when the window is too narrow for one)
   const barRoom=()=>canvas.clientWidth<960?138:86
   const focusView=(id)=>{
@@ -1447,7 +1497,7 @@ function createScene(canvas, handlers) {
   const exitSystem=(sequential=false)=>{
     if(!state.system)return
     state.system=false
-    if(certSel){certSel=null;handlers.onCert?.(null)}
+    if(certSel){certSel=null;certFull=false;handlers.onCert?.(null)}
     canvas.style.cursor=''
     if(focus){ if(sequential&&folder)pendingOut=true; else focus={...focus,phase:'out',t:0,from:{pos:camera.position.clone(),quat:camera.quaternion.clone(),fov:camera.fov}} }
     if(folder)folder.dir=-1
@@ -1670,6 +1720,7 @@ function createScene(canvas, handlers) {
   }
   const onQuit=()=>tossQuit(); window.addEventListener('paper-put-back',onQuit)
   let tossSent=''
+  const PAPER_WHITE=new THREE.Color('#f2efe6'), PAPER_HELD=new THREE.Color('#ffa070'), PAPER_GLOW=new THREE.Color('#ff9070') // (in the room's warm light these come out as #FFAA6E on screen)
   const tossStep=(dt)=>{
     if(tossCarry&&(state.system||focus||hold||performance.now()-tossCarryAt>45000))tossHome(tossCarry)
     const ch=tossCharge
@@ -1680,6 +1731,9 @@ function createScene(canvas, handlers) {
     let busy=!!tossCarry
     for(const b of paperBalls){
       const m=b.mesh
+      // while you press and hold to aim it turns orange; let go and it's paper again
+      const inHand=b.mode==='held'&&tossCharge?.aiming&&tossCharge.b===b?1:0; b.ink??=0
+      if(b.ink!==inHand){ b.ink=Math.abs(inHand-b.ink)<.01?inHand:b.ink+(inHand-b.ink)*(1-Math.exp(-dt*11)); m.material.color.copy(PAPER_WHITE).lerp(PAPER_HELD,b.ink); m.material.emissive.copy(PAPER_GLOW).multiplyScalar(.35*b.ink); busy=true }
       if(b.mode==='held'){
         busy=true; b.t=Math.min(1,b.t+dt/.22); m.rotation.y+=dt*.6 // (placed in the hand by tossFollow, once the view has moved)
       }else if(b.mode==='vanish'){
@@ -1748,7 +1802,7 @@ function createScene(canvas, handlers) {
     if(tossDoneAt){
       const since=performance.now()-tossDoneAt
       if(since>900&&tossThrows>=5){ tossSay({done:true,count:tossMade,throws:tossThrows}); tossThrows=-1 }
-      if(since>4200){ tossDoneAt=0; tossThrows=0; tossMade=0; tossGreeted=false; paperBalls.filter((x)=>x.mode!=='rest').forEach((x,i)=>tossRespawn(x,i)); window.dispatchEvent(new CustomEvent('paper-score',{detail:{reset:true}})) }
+      if(since>(tossMade===5?6300:4200)){ tossDoneAt=0; tossThrows=0; tossMade=0; tossGreeted=false; paperBalls.filter((x)=>x.mode!=='rest').forEach((x,i)=>tossRespawn(x,i)); window.dispatchEvent(new CustomEvent('paper-score',{detail:{reset:true}})) }
     }
     // while a game is on (from picking up the first sheet until the round resets), the room's "Interact with…" cues
     // stay out of the way; close-ups keep theirs
@@ -1784,7 +1838,7 @@ function createScene(canvas, handlers) {
     if(!tap)return
     if((event.pointerType==='mouse'&&tossCarry)||performance.now()<tossSwallowUntil)return // (a throw, or aiming one)
     // achievements: click / tap a certificate to see it; anywhere else goes back to the whole wall
-    if(inAchievements()){ const id=pickCert(event); if(id)openCert(id); else backToWall(); return }
+    if(inAchievements()){ const id=pickCert(event); if(certSel&&(id===certSel||certFull))window.dispatchEvent(new CustomEvent('cert-tap')); else if(id)openCert(id); else backToWall(); return } // (tap the one you're at: full screen, and back)
     if(event.pointerType==='touch')tapOpen(event)
     else clickOpen(event)
   }
@@ -1859,7 +1913,7 @@ function createScene(canvas, handlers) {
     // once it's been drawn a first time (shaders compiled), not at all until the loader goes
     if(window.__loaderUp){ if(window.__sceneWarm||now-loaderDraw<500){frame=requestAnimationFrame(tick);return} loaderDraw=now }
     if(now<cardUntil&&sceneBuilt&&!(pointer||travel||(focus&&!(focus.phase==='in'&&focus.t>=1&&!focus.chain))||hold||folder||pendingGo||pendingOut||keys.size||stick.x||stick.y||Math.abs(smoothTurn)>.001||Math.abs(smoothFwd)>.001||musicOn||tossPlaying||petT>=0||disco>.001)&&lightSettled()){frame=requestAnimationFrame(tick);return}
-    const busy=now-lastInput<3000||pointer||travel||focus||hold||folder||keys.size||stick.x||stick.y||smoothTurn||smoothFwd||disco>.001||musicOn
+    const busy=now-lastInput<3000||now<timeUntil||pointer||travel||focus||hold||folder||keys.size||stick.x||stick.y||smoothTurn||smoothFwd||disco>.001||musicOn
     // busy: draw every frame the display gives us (a fixed 60 fps cap judders on 90/120 Hz phones); idle: ~30 fps
     if(!busy&&now-lastDraw<1000/30-2){frame=requestAnimationFrame(tick);return}
     const drawGap=now-lastDraw; lastDraw=now
@@ -1869,7 +1923,7 @@ function createScene(canvas, handlers) {
     // one moves (a picked-up object, the résumé folder, the dogs being petted). While you walk or look around the
     // shadows don't change at all, so they're not recalculated mid-move (that was a dropped frame 4× a second);
     // a refresh once a second while standing still keeps them exact whatever else happens.
-    const moving=travel||focus||keys.size||stick.x||stick.y||smoothTurn||smoothFwd||pointer
+    const moving=travel||focus||keys.size||stick.x||stick.y||smoothTurn||smoothFwd||pointer||now<timeUntil
     // (petting: the dogs' shadows follow their hops ~10× a second, smoother than the old 4×, without a shadow pass every frame)
     if(hold||folder||(petT>=0&&now-lastShadow>95)||(!moving&&now-lastShadow>1000)){renderer.shadowMap.needsUpdate=true;lastShadow=now}
     const dt=Math.min((now-last)/1000,.04);last=now;uiTime+=dt
@@ -1877,8 +1931,8 @@ function createScene(canvas, handlers) {
     if(tossStep(dt))lastInput=now
     // disco mode forces night; turning it off eases back to the time of day
     const lt=discoOn?{night:1,warm:0}:lightTarget
-    // the time of day follows the slider almost at once (~0.08 s), however fast it moves; only disco keeps its slow fade
-    const lightRate=(discoOn||disco>.01)?2.2:13
+    // the time of day glides after the slider (~0.12 s), so the light never steps; only disco keeps its slow fade
+    const lightRate=(discoOn||disco>.01)?2.2:8
     light.night=THREE.MathUtils.damp(light.night,lt.night,lightRate,dt); light.warm=THREE.MathUtils.damp(light.warm,lt.warm,lightRate,dt)
     disco+=((discoOn?1:0)-disco)*Math.min(1,dt*1.6); if(!discoOn&&disco<.002)disco=0
     progress=light.night
@@ -2062,19 +2116,20 @@ function createScene(canvas, handlers) {
     const size=renderer.getSize(tmpSize); if(Math.abs(size.x-canvas.clientWidth)>1||Math.abs(size.y-canvas.clientHeight)>1)resize()
         if(travel||keys.size||stick.x||stick.y||smoothTurn||smoothFwd||pointer)lastMove=now
         // a held close-up (the camera) is small and detailed: once it has landed, draw it at the screen's full sharpness
-        const sharp=hold&&hold.phase==='in'&&hold.t>=1
-        const wantPR=now-lastMove<220?Math.min(pixelRatio,1):sharp?Math.min(window.devicePixelRatio||1,2):pixelRatio
+        const sharp=(hold&&hold.phase==='in'&&hold.t>=1)||(!SNAPPY&&certSel&&focus&&focus.t>=1&&now-focus.landedAt>800)
+        if(focus&&focus.t>=1&&!focus.chain)focus.landedAt??=now
+        const wantPR=now-lastMove<220||(SNAPPY&&certSel&&focus&&(focus.t<1||now-focus.landedAt<150))||(now<timeUntil&&!SNAPPY)?Math.min(pixelRatio,1):sharp?Math.min(window.devicePixelRatio||1,2):pixelRatio
         if(wantPR!==drawPR){drawPR=wantPR;renderer.setPixelRatio(drawPR);resize()}
-        for(const l of dynLights){const on=l.intensity>.001;if(l.visible!==on)l.visible=on}
+        lightSets(now,now<timeUntil||!lightSettled()||(disco>.001&&disco<.999))
         // a close-up has landed once every camera / object move into it has finished (zoom, picked-up camera, résumé folder)
-        const landed=state.system&&(!focus||(focus.phase==='in'&&focus.t>=1&&!focus.chain))&&(!hold||(hold.phase==='in'&&hold.t>=1))&&(!folder||(folder.dir>0&&folder.u>=1))
+        const landed=state.system&&(!focus||(focus.phase==='in'&&(focus.t>=1||focus.soft)&&!focus.chain))&&(!hold||(hold.phase==='in'&&hold.t>=1))&&(!folder||(folder.dir>0&&folder.u>=1))
         if(landed!==camLanded){camLanded=landed;handlers.onSettled?.(landed)}
         renderer.render(scene,camera); if(sceneBuilt&&!window.__sceneWarm)window.__sceneWarm=performance.now() // first full draw done (shaders compiled)
         frame=requestAnimationFrame(tick)
   }
   frame=requestAnimationFrame(tick)
   return {
-    setTimeOfDay(hour){lightTarget=lightAt(hour)},
+    setTimeOfDay(hour){const t=lightAt(hour); if(Math.abs(t.night-lightTarget.night)+Math.abs(t.warm-lightTarget.warm)>.0005)timeUntil=performance.now()+1200; lightTarget=t},
     goTo(id){ goTo(id) },
     // the walkthrough's shortcut demo: walk to a spot even while walking is locked, then glide back
     getPose(){ return {x:state.x,z:state.z,yaw:state.yaw,pitch:state.pitch} },
@@ -2149,8 +2204,20 @@ function createScene(canvas, handlers) {
     // achievements: open / step through / leave the certificates
     openCert(id){ if(inAchievements())openCert(id) },
     nextCert(step=1){ if(inAchievements())nextCert(step) },
+    hopCert(id){ if(inAchievements())hopCert(id) },
     backToWall(){ backToWall() },
+    setCertFull(on){ if(certFull===on)return; certFull=on; reframeCert() },
+    setCertPad(px){ if(Math.abs(certPad-px)<2)return; certPad=px; reframeCert() },
+    setCertArea(r){ if(certArea&&['l','t','r','b'].every((k)=>Math.abs(certArea[k]-r[k])<2))return; certArea=r; reframeCert() },
+    certRatio(id){ const o=certFrame(id)?.userData.outer; return o?o.h/o.w:.8 },
     // the certificate on screen once the camera has settled on it: {id, left, top, width, height} (null until then)
+    // the first certificate on the wall, where it is on screen (Nate circles it the first time)
+    wallBox(){
+      if(!inAchievements()||certSel||!focus||focus.t<1||focus.phase!=='in')return null
+      const f=certFrame(certIds()[0]); if(!f)return null
+      const o=f.userData.outer, W=canvas.clientWidth, H=canvas.clientHeight, P=[[-1,-1],[1,1]].map(([a,b])=>{ const v=f.localToWorld(new THREE.Vector3(a*o.w/2,b*o.h/2,0)).project(camera); return [(v.x+1)/2*W,(1-v.y)/2*H] })
+      return {x:Math.min(P[0][0],P[1][0]),y:Math.min(P[0][1],P[1][1]),w:Math.abs(P[1][0]-P[0][0]),h:Math.abs(P[1][1]-P[0][1])}
+    },
     certRect(){
       if(!focus||focus.phase!=='in'||focus.t<1||focus.chain||!String(focus.to.id).startsWith('cert:'))return null
       const id=focus.to.id.slice(5), f=certFrame(id); if(!f)return null

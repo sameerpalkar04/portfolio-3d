@@ -11,16 +11,18 @@ import { RESUME_URL, RESUME_VIEW, RESUME_DOWNLOAD, RESUME_NAME, loadResume } fro
 import { PLACES as NATE_PLACES } from './nate/places'
 import { describeScreen } from './nate/screen'
 import NateTour from './nate/NateTour'
-import { isTouch, BarCtx, BAR_H, useSize } from './ui/hooks'
+import { isTouch, BarCtx, BAR_H, useSize, useView } from './ui/hooks'
 import { systemHour } from './ui/time'
 import { SPOTS, FUN_SPOTS, barName } from './ui/spots'
 import { TimeSlider } from './ui/panels'
-import { LaptopDock, PhoneDock, CloseUpBar, CornerBar, BarName, Count } from './ui/Dock'
+import { cardSpot, LaptopDock, PhoneDock, CloseUpBar, CornerBar, BarName, Count } from './ui/Dock'
 import { NateCue } from './ui/Cues'
+import { NateTip, Hint, tipSeen } from './ui/NateTip'
+import { NateParty } from './ui/NateParty'
 import { WalkCard, ModeChoice } from './ui/Walkthrough'
 import { TossBar } from './ui/Toss'
 import { AiIcon } from './ui/NateMark'
-import { Left, Right, Download, Out, Zoom, Rotate, Back, Play, Pause, Next, Globe, Grid, Chevron } from './ui/icons'
+import { Left, Right, Download, Out, Zoom, Rotate, Back, Play, Pause, Next, Globe, Chevron, Grid, Expand, Code } from './ui/icons'
 
 import PROFILE from './content/profile.json'
 const SITE_PROFILE = PROFILE
@@ -434,7 +436,10 @@ function NateBuddy({ locked, onAsk, spotAt, room, hello = null, closeUp = null, 
   // the paper put back: his how-to for the game goes with it
   useEffect(() => {
     const on = () => { if (modeRef.current === 'hello' && helloNow.current?.sticky) setMode('idle') }
-    window.addEventListener('paper-quit', on); return () => window.removeEventListener('paper-quit', on)
+    // five out of five: whatever he was still saying goes at once, so the one leaping out of the bin is the only Nate
+    const five = (e) => { if (e.detail?.count === 5 && modeRef.current === 'hello') setMode('idle') }
+    window.addEventListener('paper-quit', on); window.addEventListener('paper-toss', five)
+    return () => { window.removeEventListener('paper-quit', on); window.removeEventListener('paper-toss', five) }
   }, [])
   useEffect(() => {
     if (mode === 'idle' || mode === 'bubble' || touch) return undefined
@@ -1124,7 +1129,7 @@ function PhoneScreen({ onClose, getRect, contacts = CONTACTS }) {
       </div>
       <div className="phone-home"/>
     </div>}
-    <CloseUpBar><div className="surf cu-pill is-words"><BarName sub={`${isTouch() ? 'Tap' : 'Click'} a notification`}>Contact</BarName></div></CloseUpBar>
+    <CloseUpBar><div className="surf cu-pill is-words"><BarName sub={<Hint app="contact">{isTouch() ? 'Tap a notification' : null}</Hint>}>Contact</BarName></div></CloseUpBar>
   </motion.div>
 }
 
@@ -1286,7 +1291,7 @@ function BookPages({ onClose, getRect, setSide, book = BOOK, page = null }) {
       <div key={sp} className="book-live" style={{ position: 'fixed', left: -100000, top: 0, width: 1000, height: 1000 * aspect, visibility: 'hidden', pointerEvents: 'none' }}><div className="book-spread">{bookSpreadOf(L, sp, () => {})}</div></div>)}</div>}
     {/* phones: the arrows first, big, with where you are after them */}
     <CloseUpBar><div className="surf cu-pill" onClick={stop}>
-      {!touch && <Count n={Math.min(BOOK_PAGES, spread * 2 + 2)} of={BOOK_PAGES}/>}
+      {!touch && <><BarName sub={<Hint app="about"/>}>About me</BarName><Count n={Math.min(BOOK_PAGES, spread * 2 + 2)} of={BOOK_PAGES}/></>}
       <button className="cu-ic o" disabled={first} onClick={() => step(-1)} aria-label="Previous page" title={touch ? undefined : 'Previous page (←)'}><Left/></button>
       <button className="cu-ic k" disabled={last} onClick={() => step(1)} aria-label="Next page" title={touch ? undefined : 'Next page (→)'}><Right/></button>
       {touch && <BarName sub={<><i>{solo ? idx + 1 : Math.min(BOOK_PAGES, spread * 2 + 2)}</i> / {BOOK_PAGES}</>}>About me</BarName>}
@@ -1579,49 +1584,53 @@ function ComputerView({ onClose, getRect }) {
         {!bar?.joystick && <div className={`surf turn-cue${zoomOpen ? ' off' : ''}`}><Rotate size={18}/>Rotate to enlarge</div>}
       </>}
     </>}
-    {!isTouch() && <CloseUpBar><div className="surf cu-pill is-words"><BarName sub="Click an app to open it">Projects</BarName></div></CloseUpBar>}
+    {!isTouch() && <CloseUpBar><div className="surf cu-pill is-words"><BarName sub={<Hint app="projects"/>}>Projects</BarName></div></CloseUpBar>}
   </motion.div>
 }
 
 // The description of one achievement (laptop: the card on the right; phone: the box under the certificate).
 // the place badge: gold for 1st, silver for 2nd, bronze for 3rd
 const placeTone = (place) => (/^1/.test(place) ? 'gold' : /^2/.test(place) ? 'silver' : /^3/.test(place) ? 'bronze' : /recogn/i.test(place) ? 'recog' : 'gold')
-const MedalIcon = () => <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 3h8l-2.5 6h-3z"/><circle cx="12" cy="15" r="5.5"/><path d="m12 12.3.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z" fill="currentColor" stroke="none"/></svg>
-function CertDetails({ a }) {
+// What you can do with a certificate: three small buttons (on a laptop, their names show as you point at them)
+function CertActions({ a, onFull }) {
+  return <div className="cert-acts">
+    {onFull && <button type="button" className="cert-act" onClick={() => onFull(true)} aria-label="Full screen"><Expand size={18}/></button>}
+    <a className="cert-act" href={a.image} target="_blank" rel="noreferrer" aria-label="Open certificate"><Out size={18}/></a>
+    {a.project && <a className="cert-act" href={a.project} target="_blank" rel="noreferrer" aria-label="View project"><Code size={19}/></a>}
+  </div>
+}
+function CertDetails({ a, onFull }) {
   return <>
     <div className="cert-head">
-      <span className={`cert-place ${placeTone(a.place)}`}><MedalIcon/>{a.place}</span>
+      <span className={`cert-place ${placeTone(a.place)}`}>{a.place}</span><CertActions a={a} onFull={onFull}/>
     </div>
     <h3>{a.title}</h3>
     <p className="cert-meta">{a.event} · {a.date}</p>
     <p className="cert-summary">{a.summary}</p>
     {a.points.length > 0 && <ul className="cert-points">{a.points.map((p) => <li key={p}>{p}</li>)}</ul>}
-    <div className="cert-links">
-      <a className="resume-btn" href={a.image} target="_blank" rel="noreferrer"><Out size={15}/>Open certificate</a>
-      {a.project && <a className="resume-btn primary" href={a.project} target="_blank" rel="noreferrer"><CodeIcon/>View project</a>}
-    </div>
   </>
 }
 
 // phone details box: everything fits in one box with no scrolling. The text starts at full size and
 // steps down a little at a time until it fits the space between the certificate and the buttons.
-function CertFit({ a }) {
+function CertFit({ a, onFull, max }) {
   const ref = useRef(null)
   const [fs, setFs] = useState(1)
-  useLayoutEffect(() => { setFs(1) }, [a])
+  useLayoutEffect(() => { setFs(1) }, [a, max])
   useLayoutEffect(() => {
     const el = ref.current; if (!el) return
     if (el.scrollHeight > el.clientHeight + 1 && fs > .62) setFs((f) => Math.round((f - .04) * 100) / 100)
   })
   useEffect(() => { const on = () => setFs(1); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on) }, [])
-  return <div className="cert-box-fit" ref={ref} style={{ '--fs': fs }}>
-    <CertDetails a={a}/>
+  return <div className="cert-box-fit" ref={ref} style={{ '--fs': fs, maxHeight: max }}>
+    <CertDetails a={a} onFull={onFull}/>
   </div>
 }
 
 // Achievements: the camera faces the framed certificates above the iMac. Click (or tap) a certificate to
 // see it up close with its description; Next pans out to the wall and in to the next one.
-function AchievementsView({ certId, getRect, onNext, onPrev, onBack, awards: ACHIEVEMENTS = AWARD_LIST }) {
+function AchievementsView({ certId, getRect, onNext, onPrev, onBack, awards: ACHIEVEMENTS = AWARD_LIST, full = false, onFull, onPick, setPad, setArea, getRatio }) {
+  const bar = useContext(BarCtx), { W: vw, H: vh } = useView()
   const phone = isTouch() // phones: the wall is shown sideways; a certificate opens upright with its details below
   const [rect, setRect] = useState(null)
   useEffect(() => {
@@ -1640,21 +1649,76 @@ function AchievementsView({ certId, getRect, onNext, onPrev, onBack, awards: ACH
   const [certReady, setCertReady] = useState(false)
   useEffect(() => { if (!certId) setCertReady(false); else if (shown) setCertReady(true) }, [certId, shown])
   // laptop: the keyboard's ← → do what the on-screen arrows do, on the two hackathon wins
+  // (laptop: the card lists them all, so next and previous go round all of them; the camera travels along the wall)
+  const step = (d) => { const i = ACHIEVEMENTS.findIndex((x) => x.id === certId); if (onPick) onPick(ACHIEVEMENTS[(i + d + ACHIEVEMENTS.length) % ACHIEVEMENTS.length].id); else (d > 0 ? onNext : onPrev)?.() }
   const certWin = !!certId && ACHIEVEMENTS.find((x) => x.id === certId)?.kind !== 'recognition'
   useEffect(() => {
-    if (phone || !certWin) return undefined
+    if (phone || !(certWin || onPick)) return undefined
     const key = (e) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || /input|textarea|select/i.test(e.target?.tagName || '') || e.target?.isContentEditable) return
       if (document.body.classList.contains('menu-open')) return
-      if (e.key === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); onNext?.() }
-      else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopImmediatePropagation(); onPrev?.() }
+      if (e.key === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); step(1) }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopImmediatePropagation(); step(-1) }
     }
     window.addEventListener('keydown', key, true)
     return () => window.removeEventListener('keydown', key, true)
-  }, [phone, certWin, onNext, onPrev])
+  }, [phone, certWin, certId, onNext, onPrev, onPick]) // eslint-disable-line react-hooks/exhaustive-deps
   const wins = ACHIEVEMENTS.filter((x) => x.kind !== 'recognition').length
+  // full screen: the description folds away and the certificate takes the view (tapping it does the same)
+  const fullRef = useRef(full); fullRef.current = full
+  useEffect(() => { if (!certId) onFull?.(false) }, [certId]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const on = () => onFull?.(!fullRef.current); window.addEventListener('cert-tap', on); return () => window.removeEventListener('cert-tap', on) }, [onFull])
+  // phones: the bar itself grows into the description, like the speaker's songs. Going to the next one, the text
+  // changes once the card has folded
+  const one = bar ? a : null, [card, setCard] = useState(null), [cardRef, cardSize] = useSize()
+  useEffect(() => {
+    if (!one || !card || card === one) { if (one) setCard(one); return undefined }
+    const t = window.setTimeout(() => setCard(one), 220); return () => window.clearTimeout(t)
+  }, [one, card])
+  useEffect(() => {
+    const pd = phone && card && cardSize.h ? document.querySelector('.pd') : null; if (!pd) return
+    setPad?.(pd.offsetParent.clientHeight - pd.offsetTop - pd.offsetHeight + 64 + cardSize.h)
+  }, [phone, card, cardSize.h, setPad])
+  const room = card ? vh - 14 - (vw * .9) * (getRatio?.(card.id) ?? .8) - 10 - 24 - 64 : 0
+  // laptop: one card at the end of the bar, like the speaker's. It comes once you've picked one off the wall: that one is
+  // open at full size among the rest, and picking another takes the camera along the wall to it. The certificate on
+  // screen takes the space that's left
+  const cw = Math.min(620, Math.max(440, vw - 780)), spot = cardSpot(vw, cw), cardH = phone || full ? 0 : cardSize.h
+  const edge = !phone && bar && certId ? (spot.stack ? cardH && vh - 74 - cardH - 68 - 16 : spot.left - 28) : 0
+  useEffect(() => {
+    if (!edge) return undefined
+    const go = () => setArea?.(spot.stack ? { l: 24, t: 20, r: vw - 24, b: Math.max(160, edge) } : { l: 44, t: 20, r: edge, b: vh - 84 })
+    if (!spot.stack) { go(); return undefined }
+    const t = window.setTimeout(go, 120); return () => window.clearTimeout(t) // (its height is still changing)
+  }, [edge, spot.stack, vw, vh, setArea])
+  const atFoot = !phone && a && bar?.slot && createPortal(<div className={`mc-at${full ? ' is-folded' : ''}`} style={{ '--w': `${full ? 412 : cw}px` }}>
+    <article className={`surf mc cert-mc${full ? ' is-folded' : ''}${certReady ? ' stay' : ''}`}>
+      <div className="mc-fold" inert={full}><div className="mc-in" ref={cardRef}>
+        <h2>Achievements</h2>
+        <ul className="cert-list">{ACHIEVEMENTS.map((x) => { const on = x.id === certId; return <li key={x.id} className={on ? 'on' : ''}>
+          <div className="cert-fold cert-shut" inert={on}><div><button type="button" className="cert-row" onClick={() => onPick?.(x.id)}>
+            <img src={x.image} alt="" width="58" height="42"/><span><b>{x.title}</b><small>{x.kind === 'recognition' ? x.event.split(' · ')[0] : x.event}</small></span>
+            {x.kind !== 'recognition' && <i className={`cert-place ${placeTone(x.place)}`}>{x.place}</i>}
+          </button></div></div>
+          <div className="cert-fold cert-open-one" inert={!on}><div><section><CertDetails a={x} onFull={onFull}/></section></div></div>
+        </li> })}</ul>
+      </div></div>
+      <div className="mc-foot">
+        <span className="mc-now"><b>{full ? a.title : `${ACHIEVEMENTS.length} certificates`}</b></span>
+        {full && <><button className="bt cert-next" onClick={() => step(1)} aria-label="Next certificate" title="Next certificate (→)">Next<Right size={16}/></button>
+          <button className="cu-ic" onClick={() => onFull(false)} aria-label="Show the description" title="Show the description"><Expand size={20}/></button></>}
+        <button className="bt blk dk-back" onClick={onBack} aria-label="All certificates" title="Back to the whole wall"><Grid size={17}/>All</button>
+      </div>
+    </article>
+  </div>, bar.slot)
+  const inBar = phone && one && card && bar.top && createPortal(<article ref={cardRef} className="cert-box in-bar">
+    <CertFit a={card} max={Math.max(200, Math.round(room))} onFull={onFull}/>
+  </article>, bar.top)
   return <motion.div className="phone-overlay achv-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .2 }}>
-    <AnimatePresence>{shown && (phone
+    {inBar}{atFoot}
+    <AnimatePresence>{shown && !full && !phone && bar && !spot.stack && <motion.i key="scrim" className="cert-scrim" aria-hidden="true" style={{ left: spot.left - 24 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .25 }}/>}</AnimatePresence>
+    <AnimatePresence>{shown && !full && phone && bar && <motion.i key={`s${shown.id}`} className="cert-scrim-phone" aria-hidden="true" style={{ top: rect.frameBottom + 4 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .25 }}/>}</AnimatePresence>
+    <AnimatePresence>{shown && !full && !bar && (phone
       // phone: the framed certificate on the wall up top (the room stays in view), its details below
       ? <motion.div key={shown.id} className="cert-sheet" onClick={(e) => { if (e.target === e.currentTarget) onBack() }}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .3 }}>
@@ -1669,22 +1733,22 @@ function AchievementsView({ certId, getRect, onNext, onPrev, onBack, awards: ACH
       : <div key={shown.id} className="cert-card-wrap" style={{ left: rect.left + rect.width * 1.11 + 24 }}>
           <motion.i className="cert-scrim" aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .35 }}/>
           <motion.article className="cert-card" initial={false} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} transition={{ duration: .35, ease: [.2, .8, .2, 1] }}>
-            <CertDetails a={shown}/>
+            <CertDetails a={shown} onFull={onFull}/>
           </motion.article>
         </div>)}</AnimatePresence>
-    <CloseUpBar>{!certId
-      ? <div className="surf cu-pill is-words"><BarName sub="Top 2 are hackathon wins">Achievements</BarName></div>
+    {!(certId && !phone && bar) && <CloseUpBar>{!certId
+      ? <div className="surf cu-pill is-words"><BarName sub={<Hint app="achievements">{phone ? 'Tap a certificate' : null}</Hint>}>Achievements</BarName></div>
       : certReady && <>
         {/* the hackathon wins: next / previous go between the two of them only. A certificate of recognition has
             just the way back to the whole wall (pick another there). */}
-        <div className={`surf cu-pill${certWin && wins > 1 ? '' : ' is-words'}`}>{!(phone && certWin) && <BarName keep>{certWin ? 'Hackathon wins' : 'Recognition'}</BarName>}
-          {certWin && wins > 1 && <><button className="cu-ic o" onClick={onPrev} aria-label="Previous certificate" title={phone ? undefined : 'Previous certificate (←)'}><Left/></button>
-            <button className="cu-ic k" onClick={onNext} aria-label="Next certificate" title={phone ? undefined : 'Next certificate (→)'}><Right/></button></>}
-          {phone && certWin && <BarName sub="Wins">Hackathon</BarName>}
+        <div className={`surf cu-pill${certWin && wins > 1 ? '' : ' is-words'}`}>{!(phone && (certWin || full)) && <BarName keep>{certWin ? 'Hackathon wins' : 'Recognition'}</BarName>}
+          {certWin && wins > 1 && <><button className="cu-ic k" onClick={onNext} aria-label="Next certificate" title={phone ? undefined : 'Next certificate (→)'}><Right/></button></>}
+          {phone && certWin && !full && <BarName sub="Wins">Hackathon</BarName>}
         </div>
-        {phone ? <button className="bt pd-back" onClick={onBack} aria-label="Back to all certificates"><Grid size={15}/>All</button>
-          : <button className="bt blk dk-back" onClick={onBack}><Back size={16}/>All certificates</button>}
-      </>}</CloseUpBar>
+        {onFull && phone && full && <button className="bt cert-more" onClick={() => onFull(false)}>Details</button>}
+        {phone ? <button className="bt pd-back is-all" onClick={onBack} aria-label="All certificates"><Grid size={17}/>All</button>
+          : <button className="bt blk dk-back" onClick={onBack}><Grid size={16}/>All certificates</button>}
+      </>}</CloseUpBar>}
   </motion.div>
 }
 
@@ -1778,7 +1842,7 @@ function MusicPanel({ onClose, onMusic, songs: SONGS = SONG_LIST, disco, onDisco
     </div></div>
   const foot = <>
       {!phone && <img className="mc-art" src={song.art} alt="" width="44" height="44"/>}
-      <span className="mc-now"><b>{started ? song.title : 'Song picks'}</b><small>{missing ? 'No preview for this one' : loading ? 'Loading…' : started ? song.by : phone ? 'Tap play' : 'Click play'}</small></span>
+      <span className="mc-now"><b>{started ? song.title : 'Song picks'}</b><small>{missing ? 'No preview for this one' : loading ? 'Loading…' : started ? song.by : <Hint app="music"/>}</small></span>
       {missing
         ? <a className="cu-ic o" href={`https://open.spotify.com/track/${song.id}`} target="_blank" rel="noreferrer" aria-label="Open in Spotify"><Out size={16}/></a>
         : <button className="cu-ic k mc-play" onClick={() => playAt(cur)} aria-label={playing ? 'Pause' : 'Play'}>{started && <svg className="mc-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22.5" style={{ strokeDashoffset: 141.4 * (1 - prog) }}/></svg>}{playing ? <Pause size={18}/> : <Play size={18}/>}</button>}
@@ -1798,7 +1862,6 @@ function MusicPanel({ onClose, onMusic, songs: SONGS = SONG_LIST, disco, onDisco
 }
 
 // The files: a box file comes off the shelf and opens; my résumé lies on top of the papers inside.
-const CodeIcon = () => <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>
 function ResumeView({ onClose, getRect, setInsets }) {
   const [rect, setRect] = useState(null)
   const [doc, setDoc] = useState(null)
@@ -1877,7 +1940,7 @@ function ResumeView({ onClose, getRect, setInsets }) {
       </motion.div>
     </>}
     {/* phones: Google Drive's viewer, since some (Android) have no built-in PDF viewer and would just download it */}
-    <CloseUpBar><div className="surf cu-pill" onClick={stop}><BarName sub={touch ? 'Pinch to zoom' : null}>Résumé</BarName>
+    <CloseUpBar><div className="surf cu-pill" onClick={stop}><BarName sub={touch ? 'Pinch to zoom' : <Hint app="resume"/>}>Résumé</BarName>
       <a className={`cu-ic${touch ? '' : ' o'}`} href={RESUME_DOWNLOAD} download={RESUME_NAME} aria-label="Download résumé" title="Download résumé"><Download/></a>
       <a className={touch ? 'cu-ic' : 'bt cu-tab'} href={touch ? RESUME_VIEW : RESUME_URL} target="_blank" rel="noreferrer" aria-label="Open in a new tab" title="Open in a new tab">{touch ? <Out/> : 'New tab'}</a>
     </div></CloseUpBar>
@@ -1934,7 +1997,7 @@ function CameraView({ onClose, getRect, photos: PHOTOS = PHOTO_SRCS, info: PHOTO
       // phones: the camera fills the screen sideways, so its controls sit in the corners, turned with it
       return isTouch()
         ? rect && <><CornerBar><div className="surf cu-pill">{nav}</div></CornerBar>{!bar?.joystick && <div className="surf turn-cue"><Rotate size={18}/>Rotate to enlarge</div>}</>
-        : <CloseUpBar><div className="surf cu-pill" onClick={(e) => e.stopPropagation()}><BarName>Photos</BarName><Count n={n ? i + 1 : 0} of={n}/>{nav}</div></CloseUpBar>
+        : <CloseUpBar><div className="surf cu-pill" onClick={(e) => e.stopPropagation()}><BarName sub={<Hint app="photos"/>}>Photos</BarName><Count n={n ? i + 1 : 0} of={n}/>{nav}</div></CloseUpBar>
     })()}
   </motion.div>
 }
@@ -2004,7 +2067,7 @@ export default function App() {
     let next = 0
     const say = (text, extra = {}) => setNateHello((h) => ({ n: h.n + 1, kind: 'say', text, ...extra }))
     const on = (e) => {
-      const d = e.detail || {}, text = tossLine(d); if (!text) return
+      const d = e.detail || {}, text = tossLine(d); if (!text || d.count === 5) { window.clearTimeout(next); return } // (the fifth one in: no comment, NateParty is about to start)
       window.clearTimeout(next)
       if (d.pickup) {
         // first pick-up: his opener, then how to play (for this device)
@@ -2034,6 +2097,11 @@ export default function App() {
   const touchUI = isTouch(), buttonsMode = touchUI && moveMode === 'buttons'
   // a close-up's camera move: until it lands, only Back and Nate are on screen; the rest appears the moment it does
   const [camLanded, setCamLanded] = useState(false)
+  const [certFull, setCertFull] = useState(false)
+  useEffect(() => { sceneRef.current?.setCertFull?.(certFull) }, [certFull])
+  const certPick = useCallback((id) => sceneRef.current?.hopCert?.(id), [])
+  const setCertArea = useCallback((r) => sceneRef.current?.setCertArea?.(r), [])
+  const setCertPad = useCallback((px) => sceneRef.current?.setCertPad?.(px), []), certRatio = useCallback((id) => sceneRef.current?.certRatio?.(id), [])
   // only the first move into a close-up hides the controls: once it has landed they stay put (page turns,
   // next certificate…) until you go back to the room
   const onCamSettled = useCallback((v) => { if (v) setCamLanded(true) }, [])
@@ -2105,7 +2173,7 @@ export default function App() {
   const [nateMsgs, setNateMsgs] = useState([]), [nateBusy, setNateBusy] = useState(false), [tourOn, setTourOn] = useState(false)
   // the first close-up someone opens: Nate says, once, that he can be asked about it from in here too
   useEffect(() => {
-    if (!systemOpen || !camLanded || tourStep !== 'done' || tourOn) return undefined
+    if (!systemOpen || !camLanded || tourStep !== 'done' || tourOn || !tipSeen(nateNow.current.systemApp)) return undefined // (first time in here: he's showing how it works)
     try { if (localStorage.getItem('nate-closeup-tip')) return undefined } catch { /* private mode: just show it */ }
     const t = window.setTimeout(() => {
       try { localStorage.setItem('nate-closeup-tip', '1') } catch { /* fine */ }
@@ -2225,7 +2293,7 @@ export default function App() {
       : systemApp === 'music'
       ? <MusicPanel key="music" onClose={closeSystem} onMusic={setMusic} disco={disco} onDisco={() => setDisco((d) => !d)}/>
       : systemApp === 'achievements'
-      ? <AchievementsView key="achievements" certId={certId} getRect={getCertRect} onNext={() => sceneRef.current?.nextCert(1)} onPrev={() => sceneRef.current?.nextCert(-1)} onBack={() => sceneRef.current?.backToWall()}/>
+      ? <AchievementsView key="achievements" certId={certId} getRect={getCertRect} onNext={() => sceneRef.current?.nextCert(1)} onPrev={() => sceneRef.current?.nextCert(-1)} onBack={() => sceneRef.current?.backToWall()} full={certFull} onFull={setCertFull} onPick={certPick} setPad={setCertPad} setArea={setCertArea} getRatio={certRatio}/>
       : <ResumeView key="resume" onClose={closeSystem} getRect={getResumeRect} setInsets={setResumeInsets}/>)}</AnimatePresence>
     {!loading && <div className={`hud${systemOpen ? ' is-interacting' : ''}`}>
       {introPhase !== 'hidden' && !systemOpen && <NameTag phase={introPhase}/>}
@@ -2239,15 +2307,17 @@ export default function App() {
           teach={buttonsMode && showCue && touring ? { walk: 'work', play: 'life', settings: 'set' }[tourStep] || null : miniOn && buttonsMode ? { walk: 'work', play: 'life' }[mini.step] || null : null}
           preview={showCue && tourStep === 'demo' && !showExplore} hidden={showExplore && !systemOpen} hint={stuck} touring={touring && tourStep !== 'demo'}
           buttonsMode={buttonsMode} moveMode={moveMode} onMoveMode={changeMode}
-          ownBack={(systemOpen && !touchUI && systemApp === 'music') || !!certId} corner={corner} turnHint={corner && !land && !zooming} songs={systemOpen && systemApp === 'music'} landed={camLanded} setSlot={setSlot} setTop={setTop}/>
+          ownBack={(systemOpen && !touchUI && systemApp === 'music') || !!certId} corner={corner} turnHint={corner && !land && !zooming} songs={systemOpen && (systemApp === 'music' || (!!certId && !certFull))} tall={!!certId} nudge={!!certId && !certFull} landed={camLanded} setSlot={setSlot} setTop={setTop}/>
         {touchUI && moveMode === 'joystick' && <Joystick onStick={setStick} away={systemOpen}/>}
       </>}
       {touchUI && <ModeChoice show={showCue && !moveMode && tourStep === 'walk' && introPhase === 'corner' && !systemOpen} onPick={pickMode}/>}
       <WalkCard step={cardStep || (miniOn && introPhase === 'corner' && !systemOpen ? mini.step : null)} onDone={miniOn ? miniDone : dismissCue} onStart={dismissExplore} moveMode={moveMode} mini={miniOn}/>
       {tourOn && <NateTour mode={touchUI ? (buttonsMode ? 'buttons' : 'joystick') : 'laptop'} getSpot={getTourSpot} onEnd={() => setTourOn(false)}/>}
       {introPhase === 'corner' && <NateCue id={!showCue && !showExplore && !mini && !helloLock && tourStep === 'done' && !systemOpen ? hotspot : null} boxOf={cueBox} cover={cueCover}/>}
+      <NateTip app={systemOpen && camLanded && tourStep === 'done' && !tourOn && !certId ? systemApp : null} scene={sceneRef}/>
     </div>}
     {!loading && <TossBar/>}
+    {!loading && <NateParty/>}
     <NateBuddy locked={loading || tourStep !== 'done' || introPhase !== 'corner'} onAsk={nateSend} room={!systemOpen} spotAt={nateSpot} hello={nateHello} closeUp={systemOpen ? systemApp : null} onHelloLock={setHelloLock} onTour={answerTour}/>
   </main></BarCtx.Provider></NateCtx.Provider>
 }

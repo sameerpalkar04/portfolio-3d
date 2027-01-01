@@ -178,7 +178,7 @@ export function NateCue({ id, boxOf, cover }) {
     <div className={`cue-at${touch ? ' is-touch' : ''}`} aria-hidden="true"><i ref={slot} style={{ width: d, height: d }}/></div>
     <div ref={body} className="nc-body">
       <div className={`surf cue${open ? ' on' : ''}${open && more ? ' open' : ''}`} inert={!open} style={{ width: w, height: h, left: touch ? -R : -w / 2, [touch ? 'top' : 'bottom']: -R }}>
-        <span ref={face} className="nate-face nc-face"><AiIcon size={touch ? 21 : 19}/></span>
+        <span className="nate-face nc-face"><i ref={face}><AiIcon size={touch ? 21 : 19}/></i></span>
         {cue && <>
           <button type="button" ref={rowRef} className="bt cue-row" aria-expanded={more} onClick={(e) => { e.currentTarget.blur(); setMore((o) => !o) }}><b>{cue.name}</b><span>{touch ? 'Tap Interact' : 'Press Interact'}</span><Chevron size={16} className="chev"/></button>
           <div className="cue-more" ref={moreRef} inert={!more}>

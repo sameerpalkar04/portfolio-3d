@@ -1,5 +1,7 @@
 // The UI's icons: one stroke style, drawn on a 24px grid.
 const S = (d, w = 1.8) => ({ size = 20, className } = {}) => <svg className={className} viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
+export const Expand = S(<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>, 2)
+export const Code = S(<path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>, 2)
 export const Cross = S(<path d="M6 6l12 12M18 6L6 18"/>, 2)
 export const Burger = S(<path d="M4 7h16M4 12h16M4 17h16"/>, 2)
 export const Left = S(<path d="M15 5l-7 7 7 7"/>)

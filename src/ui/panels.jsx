@@ -1,6 +1,6 @@
 // What's inside the bar's panels: the time of day (Settings on phones, with the controls), Instructions, and the Work / Life places.
 // Each line carries its place in the order (--i), so the text arrives one line after another (ui.css: .lk).
-import { useEffect, useRef, useState } from 'react'
+import { startTransition, useEffect, useRef, useState } from 'react'
 import { fracAlong } from '../orientation'
 import { PHASES, sliderToHour, hourToSlider, clock } from './time'
 import { ALL_SPOTS, barName } from './spots'
@@ -10,35 +10,33 @@ const i = (n) => ({ '--i': n })
 
 // A slider built from plain elements so dragging works the same with a mouse, a finger or a pen
 // (the native range input fights with touch scrolling on phones). Arrow keys also work.
+// The thumb is moved straight by the finger (one transform, no re-render, no layout); everything that follows it
+// hears about it at most once a frame, so a burst of pointer moves can't pile up and stall the drag.
 export function TimeSlider({ value, onChange, onInput, label = 'Time of day' }) {
-  const track = useRef(null), dragging = useRef(false), raf = useRef(0), pending = useRef(null), last = useRef(null)
-  // while dragging, the thumb follows the finger from local state at once; the room (an App-wide re-render and
-  // the lighting) is updated at most once a frame, so a burst of pointer moves can't pile up and stall the drag
-  const [drag, setDrag] = useState(null)
-  const shown = drag ?? value
-  useEffect(() => () => cancelAnimationFrame(raf.current), [])
-  const at = (x, y) => { const b = track.current.getBoundingClientRect(); return Math.min(5, Math.max(0, fracAlong(b, x, y) * 5)) }
-  const push = (v) => {
-    pending.current = v
-    if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; if (pending.current != null) { const p = pending.current; pending.current = null; onChange(p) } })
-  }
-  // with onInput, a drag only reports live values (cheap) and commits once on release
-  const move = (e) => { const v = at(e.clientX, e.clientY); last.current = v; setDrag(v); if (onInput) onInput(v); else push(v) }
+  const track = useRef(null), st = useRef({ on: false, raf: 0, v: null, box: null, x: 0 }), glide = useRef(0)
+  useEffect(() => () => { cancelAnimationFrame(st.current.raf); window.clearTimeout(glide.current) }, [])
+  const put = (v) => track.current?.style.setProperty('--f', (v / 5).toFixed(4))
+  const tell = (v) => { const s = st.current; s.v = v; if (!s.raf) s.raf = requestAnimationFrame(() => { s.raf = 0; if (s.v != null) (onInput || onChange)(s.v) }) }
+  const move = (e) => { const v = Math.min(5, Math.max(0, fracAlong(st.current.box, e.clientX, e.clientY) * 5)); put(v); tell(v) }
+  const still = () => { window.clearTimeout(glide.current); track.current?.classList.remove('glide') }
   const end = () => {
-    if (!dragging.current) return
-    dragging.current = false
-    if (onInput) { if (last.current != null) onChange(last.current); last.current = null; setDrag(null); return }
-    if (pending.current != null) { cancelAnimationFrame(raf.current); raf.current = 0; const p = pending.current; pending.current = null; onChange(p) }
-    setDrag(null)
+    const s = st.current; if (!s.on) return
+    s.on = false; cancelAnimationFrame(s.raf); s.raf = 0; track.current?.classList.remove('dragging')
+    if (s.v != null) onChange(s.v); s.v = null
   }
-  const pct = `${shown / 5 * 100}%`
-  return <div ref={track} className={`tslider${drag != null ? ' dragging' : ''}`} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={5} aria-valuenow={+shown.toFixed(2)}
-    onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* the pointer is already gone */ } dragging.current = true; move(e) }}
-    onPointerMove={(e) => { if (dragging.current) move(e) }}
+  return <div ref={track} className="tslider" style={{ '--f': value / 5 }} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={5} aria-valuenow={+value.toFixed(2)}
+    onPointerDown={(e) => {
+      e.preventDefault(); e.stopPropagation(); try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* the pointer is already gone */ }
+      const s = st.current, el = e.currentTarget; s.on = true; s.box = el.getBoundingClientRect(); s.x = e.clientX + e.clientY; el.classList.add('dragging')
+      // tapped further along: the thumb glides there rather than jumping
+      if (Math.abs(fracAlong(s.box, e.clientX, e.clientY) - value / 5) > .06) { el.classList.add('glide'); window.clearTimeout(glide.current); glide.current = window.setTimeout(still, 300) }
+      move(e)
+    }}
+    onPointerMove={(e) => { const s = st.current; if (!s.on) return; if (Math.abs(e.clientX + e.clientY - s.x) > 8) still(); move(e) }}
     onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
     onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); onChange(Math.min(5, Math.max(0, value + (e.key === 'ArrowRight' ? .1 : -.1)))) } }}>
-    <span className="tslider-rail"><i style={{ width: pct }}/></span>
-    <span className="tslider-thumb" style={{ left: pct }}/>
+    <span className="tslider-rail"><i/></span>
+    <span className="tslider-thumb"><i/></span>
   </div>
 }
 
@@ -55,7 +53,7 @@ export function SettingsContent({ hour, auto, onHour, onAuto, moveMode, onMoveMo
     <div className="lk p-slide" style={i(n++)}>
       <TimeSlider value={value}
         onInput={(v) => { const h = sliderToHour(v); setLive(h); window.dispatchEvent(new CustomEvent('time-live', { detail: h })) }}
-        onChange={(v) => { setLive(null); onHour(sliderToHour(v)) }}/>
+        onChange={(v) => { const h = sliderToHour(v); window.dispatchEvent(new CustomEvent('time-live', { detail: h })); startTransition(() => { setLive(null); onHour(h) }) }}/>
       <button className={`bt p-auto${auto ? ' on' : ''}`} onClick={onAuto} aria-pressed={auto} title="Follow your clock">Auto</button>
     </div>
     {controls && <div className="lk p-controls" style={i(n++)}><span>Controls</span><div className="seg" role="group" aria-label="Controls">
