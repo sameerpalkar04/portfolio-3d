@@ -1139,7 +1139,7 @@ body.menu-open .nate-buddy.is-touch .nate-dot{display:none}
 .nate-pill-wrap{position:fixed;margin:0;width:430px;display:flex;flex-direction:column;gap:10px;pointer-events:auto}
 .nate-buddy.is-touch .nate-pill-wrap{width:auto}
 .nate-pill{display:flex;align-items:center;gap:12px;height:60px;box-sizing:border-box;padding:0 9px 0 12px;border-radius:999px;background:#fff;border:0;box-shadow:0 1px 2px rgba(0,0,0,.06),0 10px 30px rgba(0,0,0,.12);cursor:text}
-.nate-buddy.is-touch .nate-pill{height:60px;padding:0 8px;gap:10px}
+.nate-buddy.is-touch .nate-pill{height:64px;padding:0 10px;gap:10px}/* (the bar's own height) */
 .nate-pill input{flex:1;min-width:0;padding:0;border:0;outline:0;background:none;font:500 16px var(--ui);color:#141414}
 .nate-pill input::placeholder{color:#6f6f6f}
 .nate-send{flex:none;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:#141414;color:#fff;cursor:pointer}
@@ -1228,7 +1228,7 @@ body.menu-open .nate-buddy.is-touch .nate-dot{display:none}
 
 /* how-to steps: a blue outline round the control he's on, and the step beside it */
 
-.nate-guide-box{gap:8px}
+.nate-guide-box{gap:8px}.nate-buddy.is-touch .nate-guide-box{will-change:translate}.nate-guide-box .nate-tail{animation:nate-tail-in .2s ease backwards}@keyframes nate-tail-in{from{opacity:0}}
 .nate-guide-box p{font-size:14.5px;line-height:1.4;max-height:none}
 .nate-step-n{margin-left:auto;font:600 10px var(--ui);color:#9aa0a8}
 .nate-guide-actions{display:flex;justify-content:flex-end;gap:8px}

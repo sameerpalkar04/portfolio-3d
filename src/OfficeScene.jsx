@@ -2140,6 +2140,8 @@ function createScene(canvas, handlers) {
     openSpot(){ if(state.allowOpen!==false)enterSystem() },
     // for Nate: is the camera still on the move, and which places are on screen right now (nearest first)
     busy(){ return !!(travel||pendingGo||pendingOut||folder||(focus&&focus.phase==='out')||(hold&&hold.phase==='out')) },
+    // something is still on its way back to its place (the file into the cabinet, the camera or the phone to the desk)
+    puttingBack(){ return !!(folder||pendingOut||(hold&&hold.phase==='out')) },
     hotspotId(){ return state.hotspot?.id||null },
     inView(){
       const out=[]

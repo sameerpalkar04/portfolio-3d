@@ -31,9 +31,9 @@ body.nate-open .hud{z-index:20}
 /* ── what's inside the panels ── */
 .lk{opacity:0;transform:translateY(14px);transition:opacity .15s ease,transform .15s ease}
 .open .lk{opacity:1;transform:none}
-.pn{position:absolute;pointer-events:none;overflow:auto;scrollbar-width:none}.pn::-webkit-scrollbar{display:none}
+.pn{position:absolute;pointer-events:none;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none}.pn::-webkit-scrollbar{display:none}
 .open .pn{pointer-events:auto}
-.pn-in{box-sizing:border-box}
+.pn-in{box-sizing:border-box;overflow-x:clip}/* (the slider's knob sits in a strip that moves past the edge: nothing out there to scroll to) */
 .big{display:block;position:relative;text-align:left;font-size:40px;font-weight:400;line-height:1.12;letter-spacing:-.03em;color:#a8a8a8}
 .big i{position:absolute;left:-.55em;font-style:normal;opacity:0;transition:opacity .2s ease}
 .big.on,.big:disabled.on{color:var(--ink)}.big.on i{opacity:1}
@@ -218,21 +218,21 @@ html[data-lock] .turn-cue{display:none}:is(body.menu-open .turn-cue,.turn-cue.of
 .joy-knob{width:42px;height:42px;border-radius:50%;background:var(--ink)}
 body.menu-open .joystick,.joystick.away{opacity:0;transform:scale(.85);pointer-events:none;transition:opacity .22s ease,transform .26s ease}
 /* (and while Nate's text box or his answer is up) */
-body:is(.nate-open,.nate-card) .joystick,body:has(.wk.is-explore.on) .joystick{opacity:0;transform:scale(.88);pointer-events:none;transition:opacity .15s ease,transform .15s ease}
+body:is(.nate-open,.nate-card,.nate-steps) .joystick,body:has(.wk.is-explore.on) .joystick{opacity:0;transform:scale(.88);pointer-events:none;transition:opacity .15s ease,transform .15s ease}
 body.nate-hello-lock .joystick{opacity:.45;pointer-events:none;transition:opacity .25s ease}
 
 /* ── what you're standing at: Nate circles it and says how to open it (ui/Cues.jsx moves him) ── */
 .cue-at{position:absolute;left:0;right:0;bottom:76px;display:flex;justify-content:center;visibility:hidden;pointer-events:none}
 .cue-at.is-touch{top:calc(84px + var(--st));bottom:auto;justify-content:flex-start;padding:0 16px}
-.nc{position:absolute;inset:0;pointer-events:none}.nc>*{transition:opacity .2s ease}.nc-rings{position:absolute;inset:0;z-index:-1}
+.nc{position:absolute;inset:0;pointer-events:none}/* (a panel closing: the bar gets all the way home first, then the cue pops back and the circle fades in) */.nc{--home:1.02s}.nc.is-touch{--home:.82s}.nc>*{transition:opacity .2s ease var(--home)}.nc-rings{position:absolute;inset:0;z-index:-1}
 .nc-ring{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;will-change:transform;fill:none;stroke:var(--nate);stroke-linecap:round;stroke-linejoin:round}
 .nc-line{stroke-width:3.2}.nc-glow{stroke-width:9;stroke-opacity:.2}.nc-ring.fade{animation:cu-fade .25s ease}
 .nc-body{position:absolute;left:0;top:0;width:0;height:0;z-index:1;visibility:hidden;will-change:transform}
 body.nate-cueing .nate-dot{opacity:0!important;transition:none}body.nate-party :is(.nate-hello,.nate-bubble){visibility:hidden}
 .nc-face.nc-face{position:absolute;left:6px;top:6px;width:32px;height:32px}.nc.is-touch .nc-face{width:36px;height:36px}
 /* (the circle the cue opens out of, and folds back into: quicker going than coming) */
-.cue{position:absolute;box-sizing:border-box;border-radius:24px;overflow:hidden;contain:layout style;text-align:left;pointer-events:none;transition:width .15s cubic-bezier(.4,0,.6,1),left .15s cubic-bezier(.4,0,.6,1),height .15s cubic-bezier(.4,0,.6,1)}
-.cue.on{pointer-events:auto;transition:width .46s var(--move),left .46s var(--move),height .46s var(--move)}
+.cue{position:absolute;box-sizing:border-box;border-radius:24px;overflow:hidden;contain:layout style;text-align:left;pointer-events:none;transition:width .15s cubic-bezier(.4,0,.6,1),left .15s cubic-bezier(.4,0,.6,1),height .15s cubic-bezier(.4,0,.6,1),scale .42s cubic-bezier(.3,1.7,.5,1) var(--home)}
+.cue.on{pointer-events:auto;transition:width .46s var(--move),left .46s var(--move),height .46s var(--move),scale .42s cubic-bezier(.3,1.7,.5,1) var(--home)}
 .cue-row.cue-row{position:absolute;left:0;top:0;height:44px;width:max-content;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:0 14px 0 48px;white-space:nowrap;font-size:13.5px;text-align:left;opacity:0;transition:opacity .08s ease}
 .cue.on .cue-row{opacity:1;transition:opacity .26s ease .2s}.cue.open .cue-row{width:100%}.cue-row:active:not(:disabled){transform:none}
 .cue-row b{font-weight:500}.cue-row span{flex:1 1 auto;font-size:12.5px;font-weight:400;color:var(--mid)}
@@ -244,7 +244,7 @@ body.nate-cueing .nate-dot{opacity:0!important;transition:none}body.nate-party :
 .nc.is-touch .cue-more{top:48px;width:calc(100vw - 32px);padding:0 18px 16px 52px;font-size:13.5px;line-height:1.45;white-space:normal;text-wrap:pretty}.nc.is-touch .cue-ask{height:44px;margin-top:12px;padding:0 18px;font-size:14px}
 /* one thing above the bar at a time: an open panel or menu sends it all away, and it's still there after */
 body:has(.pm.open) .nc>*,body.menu-open .nc>*{opacity:0;transition:opacity .14s ease}
-body:has(.pm.open) .cue,body.menu-open .cue{pointer-events:none}
+body:has(.pm.open) .nc .cue,body.menu-open .nc .cue{pointer-events:none;scale:.72;transition:scale 0s .14s}
 
 /* the first time in a close-up: he shows what to do, and his line moves into the bar */
 .nc-face i{display:grid}.nc-tip{z-index:6}.tip-ring{z-index:0}.nc-tip .nc-body{z-index:1}.nc-tip .cue{pointer-events:none}.nc-tip .cue-row.cue-row{padding-right:20px}.nc-tip .cue-row b{font-weight:500}
@@ -417,6 +417,6 @@ body.toss-aiming .nate-dot{display:none}
 .nate-ask .bt{height:44px;padding:0 20px;border-radius:999px;background:var(--soft);pointer-events:auto}.nate-ask .bt+.bt{background:var(--ink);color:#fff}
 
 @media (prefers-reduced-motion:reduce){
-  .lk,.pm,.pd,.oth,.cue,.cert-fold,.cue-row,.cue-more,.wk,.joystick{transition-duration:.01s!important;transition-delay:0s!important}
+  .lk,.pm,.pd,.oth,.nc>*,.cue,.cert-fold,.cue-row,.cue-more,.wk,.joystick{transition-duration:.01s!important;transition-delay:0s!important}
   :is(.wk,.wk-mode) .in,.sweep,.wk-keys .key,.wk-mouse i,.wk-swipe i,.wk-joy i,.wk-tabs i,.pd.open .sw .lk.lk.lk,.turn-cue svg,.pd-slot>*,.teach::after{animation:none!important}
 }
